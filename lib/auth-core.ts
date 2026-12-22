@@ -1,6 +1,6 @@
 import {database,transaction,lock,DB} from './db';
 import {AppError,digest,newToken,hashPassword,verifyPassword,validatePassword} from './security';
-import {Identity,allPermissionIds} from './permissions';
+import {Identity,rolePermissionIds,WINDYHUB_VIEW,WINDYHUB_MANAGER} from './permissions';
 export const SESSION_COOKIE=process.env.NODE_ENV==='production'?'__Host-kg_session':'kg_session';
 export const LOGIN_ERROR='Kullanıcı adı/e-posta veya şifre hatalı.';
 const dummy='scrypt$131072$8$1$0123456789abcdef0123456789abcdef$'+'0'.repeat(128);
@@ -12,9 +12,17 @@ const identityColumns=`u.id,u.first_name,u.last_name,u.username,u.email,u.photo,
 type IdentityRow=Identity & {overrides:{permission_id:string;allowed:boolean}[]};
 function resolvedIdentity(row:IdentityRow|undefined):Identity|null{
  if(!row)return null;
- const {overrides,...actor}=row,perms=new Set(actor.permissions);
- for(const p of overrides)p.allowed?perms.add(p.permission_id):perms.delete(p.permission_id);
- return {...actor,permissions:actor.roles.includes('SUPER_ADMIN')?allPermissionIds:[...perms]};
+ const {overrides,...actor}=row;
+ const superAdmin=actor.roles.includes('SUPER_ADMIN');
+ const perms=new Set(superAdmin?rolePermissionIds:actor.permissions);
+ // Ignore even a stale WindyHub assignment stored on a role.
+ perms.delete(WINDYHUB_VIEW);
+ perms.delete(WINDYHUB_MANAGER);
+ for(const p of overrides){
+  if(superAdmin&&p.permission_id!==WINDYHUB_VIEW&&p.permission_id!==WINDYHUB_MANAGER)continue;
+  if(p.allowed)perms.add(p.permission_id);else perms.delete(p.permission_id);
+ }
+ return {...actor,permissions:[...perms]};
 }
 export async function identityFor(db:DB,id:string):Promise<Identity|null>{
  return resolvedIdentity((await db.query<IdentityRow>(`SELECT ${identityColumns} FROM users u WHERE u.id=$1 AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL`,[id])).rows[0]);
