@@ -21,6 +21,90 @@ async function validateManager(db:DB,id:string,manager:string|null|undefined){if
 async function checkCompany(db:DB,table:string,id:unknown,company:unknown){if(!id)return;const row=await record(db,table,String(id));if(!row.active||row.archived_at)throw new AppError(400,'Pasif organizasyon kaydı seçilemez.');if(table!=='companies'&&row.company_id!==company)throw new AppError(400,'Seçilen kayıtlar aynı şirkete bağlı olmalıdır.');return row;}
 async function validateUserOrg(db:DB,data:z.infer<typeof userSchema>,id:string){await checkCompany(db,'companies',data.company_id,data.company_id);for(const [field,table]of [['location_id','locations'],['department_id','departments'],['unit_id','units'],['job_title_id','job_titles']] as const){const row=await checkCompany(db,table,data[field],data.company_id);if(row&&row.department_id&&row.department_id!==data.department_id)throw new AppError(400,'Birim ve ünvan seçilen departmana bağlı olmalıdır.');}await validateManager(db,id,data.manager_user_id);if(data.employee_type_id&&!(await db.query('SELECT id FROM employee_types WHERE id=$1 AND active=true',[data.employee_type_id])).rows.length)throw new AppError(400,'Geçerli çalışan tipi seçin.');}
 async function rolesFor(db:DB,id:string){return (await db.query<{role_id:string}>('SELECT role_id FROM user_roles WHERE user_id=$1',[id])).rows.map(r=>r.role_id);}
+// LEFT may already have an archive date. An archived INACTIVE account is in
+// the recycle bin. Ordinary INACTIVE users remain editable and reactivatable.
+const deletedUserSQL="(u.status='INACTIVE' AND u.archived_at IS NOT NULL)";
+function isDeletedUser(row:Record<string,unknown>){
+ return row.status==='INACTIVE'&&row.archived_at!=null;
+}
+function requireCurrentUser(row:Record<string,unknown>){
+ if(isDeletedUser(row))throw new AppError(404,'Kullanıcı silinmiş. Önce Silinen Kullanıcılar listesinden geri yükleyin.');
+ return row;
+}
+function requireSuperAdmin(actor:Identity){
+ if(!actor.roles.includes('SUPER_ADMIN')||actor.must_change_password)
+  throw new AppError(403,'Bu işlem için süper yönetici yetkisi gerekiyor.');
+}
+
+// Use the same per-account protection for the list, the detail view and writes.
+// Do not expose WindyHub's manager marker or individual grants in the user list.
+async function protectedAccounts(db:DB,actor:Identity,ids:string[]){
+ const grants=await db.query<{user_id:string}>(`
+  SELECT DISTINCT user_id FROM user_permission_overrides
+  WHERE user_id=ANY($1::uuid[]) AND allowed
+  AND (permission_id=$2 OR (permission_id=$3 AND NOT $4::boolean))
+ `,[ids,WINDYHUB_MANAGER,WINDYHUB_VIEW,canManageWindyHub(actor)]);
+ return new Set([actor.id,...grants.rows.map(r=>r.user_id)]);
+}
+async function userActionsFor(db:DB,actor:Identity,rows:Record<string,unknown>[],deleted=false){
+ if(!actor.roles.includes('SUPER_ADMIN')||actor.must_change_password||!rows.length)return;
+ const protectedIds=await protectedAccounts(db,actor,rows.map(row=>String(row.id)));
+ for(const row of rows){
+  const eligible=!protectedIds.has(String(row.id));
+  row.can_delete=eligible&&!deleted;
+  row.can_restore=eligible&&deleted;
+ }
+}
+
+async function changeUserDeletion(actor:Identity,id:string,action:'delete'|'restore',payload:Record<string,unknown>){
+ return transaction(async db=>{
+  await lock(db);
+  const live=await acting(db,actor);
+  requireSuperAdmin(live);
+  const target=(await db.query<{id:string;username:string;status:string;archived_at:string|null}>(
+   'SELECT id,username,status,archived_at::text FROM users WHERE id=$1 FOR UPDATE',[z.string().uuid().parse(id)]
+  )).rows[0];
+  if(!target)throw new AppError(404,'Kullanıcı bulunamadı.');
+  const uid=target.id;
+  if(uid===live.id)throw new AppError(400,'Kendi hesabınızı silemezsiniz.');
+  if((await protectedAccounts(db,live,[uid])).has(uid))
+   throw new AppError(403,'Bu hesabın erişimini değiştirme yetkiniz yok.');
+  if(payload.confirmUsername!==target.username)
+   throw new AppError(409,'Kullanıcı adı doğrulanamadı. Listeyi yenileyip işlemi tekrar onaylayın.');
+  if(action==='delete'){
+   if(isDeletedUser(target))throw new AppError(409,'Kullanıcı zaten silinmiş.');
+   // live is an active super admin distinct from the target, under the shared
+   // account lock, so this operation cannot remove the last super admin.
+   const blockers=(await db.query<{pending:boolean;reports:boolean}>(`
+    SELECT (EXISTS(SELECT 1 FROM approvals WHERE approver_id=$1 AND status='PENDING')
+         OR EXISTS(SELECT 1 FROM leave_requests WHERE hr_approver_id=$1 AND status='PENDING_MANAGER')) AS pending,
+     EXISTS(SELECT 1 FROM users WHERE manager_user_id=$1 AND status IN('ACTIVE','ON_LEAVE') AND archived_at IS NULL) AS reports
+   `,[uid])).rows[0];
+   if(blockers.pending)throw new AppError(409,'Bu kişinin onayını bekleyen işlemler var. Önce bekleyen onayları sonuçlandırın veya talepleri iptal edin.');
+   if(blockers.reports)throw new AppError(409,'Bu kişiye bağlı çalışanlar var. Önce çalışanlara yeni bir yönetici atayın.');
+   await db.query("UPDATE users SET status='INACTIVE',archived_at=now(),updated_at=now() WHERE id=$1",[uid]);
+   const revoked=await db.query('DELETE FROM user_permission_overrides WHERE user_id=$1 AND permission_id=$2 AND allowed RETURNING user_id',[uid,WINDYHUB_VIEW]);
+   if(revoked.rows.length)await audit(db,live.id,'windyhub.revoked','user',uid);
+   await audit(db,live.id,'user.deleted','user',uid,{previousStatus:target.status,previousArchive:target.archived_at});
+  }else{
+   if(!isDeletedUser(target))throw new AppError(409,'Kullanıcı silinenler listesinde bulunmuyor.');
+   const previous=(await db.query<{status:string;archived:string|null}>(`
+    SELECT details->>'previousStatus' AS status,details->>'previousArchive' AS archived
+    FROM audit_logs WHERE entity_type='user' AND entity_id=$1 AND action='user.deleted'
+    ORDER BY created_at DESC LIMIT 1
+   `,[uid])).rows[0];
+   if(!previous)throw new AppError(409,'Hesabın silme kaydı doğrulanamadı.');
+   const departed=previous.status==='LEFT';
+   // Restoring a record never reopens a session or reinstates report access.
+   await db.query('UPDATE users SET status=$1,archived_at=$2::timestamptz,updated_at=now() WHERE id=$3',
+    [departed?'LEFT':'INACTIVE',departed?previous.archived:null,uid]);
+   await audit(db,live.id,'user.restored','user',uid);
+  }
+  await db.query('DELETE FROM sessions WHERE user_id=$1',[uid]);
+  return {id:uid,deleted:action==='delete'};
+ });
+}
+
 async function protectUser(db:DB,actor:Identity,id:string){
  const roles=await rolesFor(db,id);
  if(roles.includes('SUPER_ADMIN')&&!actor.roles.includes('SUPER_ADMIN'))throw new AppError(403,'Süper yönetici hesabını yalnızca süper yönetici değiştirebilir.');
@@ -35,7 +119,7 @@ async function validateGrants(db:DB,actor:Identity,roles:string[],overrides:Reco
  for(const [p,value]of Object.entries(overrides)){if(!allPermissionIds.includes(p))throw new AppError(400,'Bilinmeyen yetki.');if(p===WINDYHUB_VIEW)continue;if(value&&!can(actor,p))throw new AppError(403,'Sahip olmadığınız yetkiyi veremezsiniz.');}
 }
 async function writeGrants(db:DB,id:string,roles:string[],overrides:Record<string,boolean>){await db.query('DELETE FROM user_roles WHERE user_id=$1',[id]);for(const r of new Set(roles))await db.query('INSERT INTO user_roles VALUES($1,$2)',[id,r]);await db.query('DELETE FROM user_permission_overrides WHERE user_id=$1 AND permission_id<>$2',[id,WINDYHUB_MANAGER]);for(const [p,v]of Object.entries(overrides))await db.query('INSERT INTO user_permission_overrides VALUES($1,$2,$3)',[id,p,v]);}
-export async function saveUser(actor:Identity,payload:unknown,id?:string){const data=userSchema.parse(payload);const password=id?null:data.temporary_password??temporaryPassword();const passwordHash=password?await hashPassword(password):null;return transaction(async db=>{await lock(db);actor=await acting(db,actor);required(actor,'users',id?'edit':'create');const target=id??randomUUID();let old:Record<string,unknown>|null=null,oldRoles:string[]=[];let oldOverrides:Record<string,boolean>={};if(id){old=await record(db,'users',id);oldRoles=await protectUser(db,actor,id);for(const r of (await db.query<{permission_id:string;allowed:boolean}>('SELECT * FROM user_permission_overrides WHERE user_id=$1 AND permission_id<>$2',[id,WINDYHUB_MANAGER])).rows)oldOverrides[r.permission_id]=r.allowed;}
+export async function saveUser(actor:Identity,payload:unknown,id?:string){const data=userSchema.parse(payload);const password=id?null:data.temporary_password??temporaryPassword();const passwordHash=password?await hashPassword(password):null;return transaction(async db=>{await lock(db);actor=await acting(db,actor);required(actor,'users',id?'edit':'create');const target=id??randomUUID();let old:Record<string,unknown>|null=null,oldRoles:string[]=[];let oldOverrides:Record<string,boolean>={};if(id){old=requireCurrentUser(await record(db,'users',id));oldRoles=await protectUser(db,actor,id);for(const r of (await db.query<{permission_id:string;allowed:boolean}>('SELECT * FROM user_permission_overrides WHERE user_id=$1 AND permission_id<>$2',[id,WINDYHUB_MANAGER])).rows)oldOverrides[r.permission_id]=r.allowed;}
  // This override is not editable by ordinary permission managers. Their forms
  // omit it, so preserve the stored value when editing unrelated fields.
  if(Object.hasOwn(data.overrides,WINDYHUB_MANAGER))throw new AppError(403,'Bu yetki panelden değiştirilemez.');
@@ -58,7 +142,9 @@ export async function saveUser(actor:Identity,payload:unknown,id?:string){const 
   await audit(db,actor.id,data.overrides[WINDYHUB_VIEW]?'windyhub.granted':'windyhub.revoked','user',target);
  }
  if(id&&old?.status!==data.status)await audit(db,actor.id,data.status==='ACTIVE'?'user.activated':'user.disabled','user',target);return {id:target,...(password?{temporaryPassword:password}:{})};});}
-export async function userAction(actor:Identity,id:string,action:string,payload:Record<string,unknown>){if(action==='status'){const next=status.parse(payload.status);return transaction(async db=>{await lock(db);actor=await acting(db,actor);required(actor,'users','disable');if(id===actor.id)throw new AppError(400,'Kendi hesabınızı pasife alamazsınız.');await record(db,'users',id);const roles=await protectUser(db,actor,id);if(roles.includes('SUPER_ADMIN')&&!['ACTIVE','ON_LEAVE'].includes(next)){const remaining=await db.query("SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE ur.role_id='SUPER_ADMIN' AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL AND u.id<>$1",[id]);if(!remaining.rows.length)throw new AppError(400,'Son aktif süper yönetici pasife alınamaz.');}await db.query("UPDATE users SET status=$1,updated_at=now(),archived_at=CASE WHEN $1='LEFT' THEN now() ELSE NULL END WHERE id=$2",[next,id]);await db.query('DELETE FROM sessions WHERE user_id=$1',[id]);await audit(db,actor.id,next==='ACTIVE'?'user.activated':'user.disabled','user',id);return {id};});}if(action==='reset-password'){const password=typeof payload.password==='string'&&payload.password?payload.password:temporaryPassword();const hashed=await hashPassword(password);return transaction(async db=>{await lock(db);actor=await acting(db,actor);required(actor,'users','reset_password');await record(db,'users',id);await protectUser(db,actor,id);
+export async function userAction(actor:Identity,id:string,action:string,payload:Record<string,unknown>){
+ if(action==='delete'||action==='restore')return changeUserDeletion(actor,id,action,payload);
+ if(action==='status'){const next=status.parse(payload.status);return transaction(async db=>{await lock(db);actor=await acting(db,actor);required(actor,'users','disable');if(id===actor.id)throw new AppError(400,'Kendi hesabınızı pasife alamazsınız.');requireCurrentUser(await record(db,'users',id));const roles=await protectUser(db,actor,id);if(roles.includes('SUPER_ADMIN')&&!['ACTIVE','ON_LEAVE'].includes(next)){const remaining=await db.query("SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id=u.id WHERE ur.role_id='SUPER_ADMIN' AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL AND u.id<>$1",[id]);if(!remaining.rows.length)throw new AppError(400,'Son aktif süper yönetici pasife alınamaz.');}await db.query("UPDATE users SET status=$1,updated_at=now(),archived_at=CASE WHEN $1='LEFT' THEN now() ELSE NULL END WHERE id=$2",[next,id]);await db.query('DELETE FROM sessions WHERE user_id=$1',[id]);await audit(db,actor.id,next==='ACTIVE'?'user.activated':'user.disabled','user',id);return {id};});}if(action==='reset-password'){const password=typeof payload.password==='string'&&payload.password?payload.password:temporaryPassword();const hashed=await hashPassword(password);return transaction(async db=>{await lock(db);actor=await acting(db,actor);required(actor,'users','reset_password');requireCurrentUser(await record(db,'users',id));await protectUser(db,actor,id);
  // Resetting a report reader's password would also give access to the reports.
  if(!canManageWindyHub(actor)&&(await db.query('SELECT 1 FROM user_permission_overrides WHERE user_id=$1 AND permission_id=$2 AND allowed',[id,WINDYHUB_VIEW])).rows.length){
   throw new AppError(403,'Bu hesabın şifresini sıfırlama yetkiniz yok.');
@@ -69,12 +155,21 @@ export async function saveOrg(actor:Identity,resource:string,payload:unknown,id?
  if(resource==='departments'&&data.parent_id){await checkCompany(db,'departments',data.parent_id,data.company_id);const chain=(await db.query<{id:string}>('WITH RECURSIVE chain AS (SELECT id,parent_id FROM departments WHERE id=$1 UNION SELECT d.id,d.parent_id FROM departments d JOIN chain c ON d.id=c.parent_id) SELECT id FROM chain',[data.parent_id])).rows;if(chain.some(r=>r.id===target))throw new AppError(400,'Departman hiyerarşisi döngü oluşturamaz.');}if(data.manager_user_id){const manager=await record(db,'users',data.manager_user_id);if(manager.status!=='ACTIVE'||manager.archived_at)throw new AppError(400,'Aktif yönetici seçin.');}
  if(data.contact_user_id){const contact=await record(db,'users',data.contact_user_id);if(!['ACTIVE','ON_LEAVE'].includes(String(contact.status))||contact.archived_at)throw new AppError(400,'Aktif iletişim kişisi seçin.');}const cols=config.fields.filter(c=>resource!=='companies'||!['description','website','phone','address','contact_user_id'].includes(c)||data[c as keyof typeof data]!==undefined),values=cols.map(c=>{const value=data[c as keyof typeof data];return value??(c==='timezone'?'Europe/Istanbul':null);});if(id)await db.query(`UPDATE ${config.table} SET ${cols.map((c,i)=>c+'=$'+(i+1)).join(',')} WHERE id=$${cols.length+1}`,[...values,id]);else await db.query(`INSERT INTO ${config.table}(${cols.join(',')},id) VALUES(${[...values,target].map((_,i)=>'$'+(i+1)).join(',')})`,[...values,target]);await audit(db,actor.id,resource+(id?'.updated':'.created'),resource,target);return {id:target};});}
 export async function saveRole(actor:Identity,payload:unknown,id?:string){const data=z.object({id:z.string().regex(/^[A-Z][A-Z0-9_]{2,63}$/),name:z.string().trim().min(1).max(80),active:z.boolean(),permissions:z.array(z.enum(rolePermissionIds as [string,...string[]])).max(rolePermissionIds.length)}).strict().parse(payload);return transaction(async db=>{await lock(db);actor=await acting(db,actor);required(actor,'roles','manage');if(data.id==='SUPER_ADMIN'||id==='SUPER_ADMIN')throw new AppError(403,'Süper yönetici rolü değiştirilemez.');if(id&&id!==data.id)throw new AppError(400,'Rol kodu değiştirilemez.');if(data.permissions.some(p=>!can(actor,p)))throw new AppError(403,'Sahip olmadığınız yetkiyi veremezsiniz.');if(id){await record(db,'roles',id);const old=(await db.query<{permission_id:string}>('SELECT permission_id FROM role_permissions WHERE role_id=$1',[id])).rows;if(old.some(p=>!can(actor,p.permission_id)))throw new AppError(403,'Bu rolü yönetemezsiniz.');await db.query('UPDATE roles SET name=$1,active=$2 WHERE id=$3',[data.name,data.active,id]);}else await db.query('INSERT INTO roles(id,name,active) VALUES($1,$2,$3)',[data.id,data.name,data.active]);await db.query('DELETE FROM role_permissions WHERE role_id=$1',[data.id]);for(const p of new Set(data.permissions))await db.query('INSERT INTO role_permissions VALUES($1,$2)',[data.id,p]);await db.query('DELETE FROM sessions WHERE user_id IN(SELECT user_id FROM user_roles WHERE role_id=$1)',[data.id]);await audit(db,actor.id,'role.changed','role',data.id);return {id:data.id};});}
-export async function adminRead(actor:Identity,resource:string,url:URL,id?:string){const db=database();if(resource==='summary'){requirePermission(actor,'admin.view');const stats:Record<string,number>={};for(const [key,sql]of Object.entries({total:'SELECT count(*) n FROM users',active:"SELECT count(*) n FROM users WHERE status='ACTIVE'",inactive:"SELECT count(*) n FROM users WHERE status IN('INACTIVE','LEFT')",companies:'SELECT count(*) n FROM companies',locations:'SELECT count(*) n FROM locations',departments:'SELECT count(*) n FROM departments'}))stats[key]=Number((await db.query<{n:string}>(sql)).rows[0].n);return {stats};}
+export async function adminRead(actor:Identity,resource:string,url:URL,id?:string){const db=database();if(resource==='summary'){requirePermission(actor,'admin.view');const stats:Record<string,number>={};for(const [key,sql]of Object.entries({total:`SELECT count(*) n FROM users u WHERE NOT ${deletedUserSQL}`,active:"SELECT count(*) n FROM users WHERE status='ACTIVE'",inactive:`SELECT count(*) n FROM users u WHERE status IN('INACTIVE','LEFT') AND NOT ${deletedUserSQL}`,companies:'SELECT count(*) n FROM companies',locations:'SELECT count(*) n FROM locations',departments:'SELECT count(*) n FROM departments'}))stats[key]=Number((await db.query<{n:string}>(sql)).rows[0].n);return {stats};}
  if(resource==='options'){if(!can(actor,'admin.view')||!['users.view','users.create','users.edit','users.manage','organization.view',...Object.values(orgResources).flatMap(r=>[r.permission+'.view',r.permission+'.manage',r.permission+'.create',r.permission+'.edit'])].some(p=>can(actor,p)))throw new AppError(403,'Yetkiniz bulunmuyor.');// These fixed, independent lookup queries share one database round trip.
 const lookups=Object.entries(orgResources).map(([key,cfg])=>[key,`SELECT id,name,active${key!=='companies'?',company_id':''}${['units','job-titles'].includes(key)?',department_id':''} FROM ${cfg.table} ORDER BY name`]);
 lookups.push(['managers',"SELECT id,first_name || ' ' || last_name name FROM users WHERE status='ACTIVE' AND archived_at IS NULL ORDER BY first_name LIMIT 2000"],['employeeTypes','SELECT id,name FROM employee_types WHERE active=true ORDER BY name'],['roles','SELECT id,name,active FROM roles ORDER BY name'],['rolePermissions','SELECT * FROM role_permissions']);
 const sql=lookups.map(([key,query])=>`COALESCE((SELECT json_agg(rows) FROM (${query}) rows),'[]'::json) AS "${key}"`).join(',');
 return (await db.query(`SELECT ${sql}`)).rows[0];}
- if(resource==='users'){required(actor,'users','view');if(id){const u=await record(db,'users',id);return {user:u,roles:await rolesFor(db,id),overrides:(await db.query('SELECT permission_id,allowed FROM user_permission_overrides WHERE user_id=$1 AND ($2::boolean OR permission_id<>$3) AND permission_id<>$4',[id,canManageWindyHub(actor),WINDYHUB_VIEW,WINDYHUB_MANAGER])).rows};}const values:unknown[]=[],where:string[]=[];const q=url.searchParams.get('q')?.trim().slice(0,100);if(q){values.push('%'+q+'%');where.push(`(u.first_name ILIKE $${values.length} OR u.last_name ILIKE $${values.length} OR u.username ILIKE $${values.length} OR u.email ILIKE $${values.length} OR u.personnel_no ILIKE $${values.length})`);}for(const key of ['company_id','location_id','department_id','status']){const v=url.searchParams.get(key);if(v){values.push(v);where.push(`u.${key}=$${values.length}`);}}const role=url.searchParams.get('role');if(role){values.push(role);where.push(`EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role_id=$${values.length})`);}const condition=where.length?' WHERE '+where.join(' AND '):'';const total=Number((await db.query<{n:string}>('SELECT count(*) n FROM users u'+condition,values)).rows[0].n);const page=Math.max(1,Math.min(100000,Number(url.searchParams.get('page'))||1)),size=20;const sort={name:'u.first_name',created:'u.created_at',personnel:'u.personnel_no',username:'u.username'}[url.searchParams.get('sort')??'name']??'u.first_name';values.push(size,(page-1)*size);const rows=(await db.query(`SELECT u.*,c.name company_name,l.name location_name,d.name department_name,j.name job_title_name,m.first_name || ' ' || m.last_name manager_name,(SELECT string_agg(role_id,', ' ORDER BY role_id) FROM user_roles WHERE user_id=u.id) roles FROM users u LEFT JOIN companies c ON c.id=u.company_id LEFT JOIN locations l ON l.id=u.location_id LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN job_titles j ON j.id=u.job_title_id LEFT JOIN users m ON m.id=u.manager_user_id ${condition} ORDER BY ${sort} ${url.searchParams.get('dir')==='desc'?'DESC':'ASC'},u.id LIMIT $${values.length-1} OFFSET $${values.length}`,values)).rows;return {rows,total,page,size};}
+ if(resource==='users'){
+  required(actor,'users','view');
+  const deleted=url.searchParams.get('deleted')==='1';
+  if(deleted)requireSuperAdmin(actor);
+  if(id){
+   const u=requireCurrentUser(await record(db,'users',id));
+   await userActionsFor(db,actor,[u]);
+   return {user:u,roles:await rolesFor(db,id),overrides:(await db.query('SELECT permission_id,allowed FROM user_permission_overrides WHERE user_id=$1 AND ($2::boolean OR permission_id<>$3) AND permission_id<>$4',[id,canManageWindyHub(actor),WINDYHUB_VIEW,WINDYHUB_MANAGER])).rows};}const values:unknown[]=[],where:string[]=[deleted?deletedUserSQL:'NOT '+deletedUserSQL];const q=url.searchParams.get('q')?.trim().slice(0,100);if(q){values.push('%'+q+'%');where.push(`(u.first_name ILIKE $${values.length} OR u.last_name ILIKE $${values.length} OR u.username ILIKE $${values.length} OR u.email ILIKE $${values.length} OR u.personnel_no ILIKE $${values.length})`);}for(const key of ['company_id','location_id','department_id','status']){const v=url.searchParams.get(key);if(v){values.push(v);where.push(`u.${key}=$${values.length}`);}}const role=url.searchParams.get('role');if(role){values.push(role);where.push(`EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role_id=$${values.length})`);}const condition=where.length?' WHERE '+where.join(' AND '):'';const total=Number((await db.query<{n:string}>('SELECT count(*) n FROM users u'+condition,values)).rows[0].n);const page=Math.max(1,Math.min(100000,Number(url.searchParams.get('page'))||1)),size=20;const sort={name:'u.first_name',created:'u.created_at',personnel:'u.personnel_no',username:'u.username'}[url.searchParams.get('sort')??'name']??'u.first_name';values.push(size,(page-1)*size);const rows=(await db.query(`SELECT u.*,c.name company_name,l.name location_name,d.name department_name,j.name job_title_name,m.first_name || ' ' || m.last_name manager_name,(SELECT string_agg(role_id,', ' ORDER BY role_id) FROM user_roles WHERE user_id=u.id) roles FROM users u LEFT JOIN companies c ON c.id=u.company_id LEFT JOIN locations l ON l.id=u.location_id LEFT JOIN departments d ON d.id=u.department_id LEFT JOIN job_titles j ON j.id=u.job_title_id LEFT JOIN users m ON m.id=u.manager_user_id ${condition} ORDER BY ${sort} ${url.searchParams.get('dir')==='desc'?'DESC':'ASC'},u.id LIMIT $${values.length-1} OFFSET $${values.length}`,values)).rows;await userActionsFor(db,actor,rows,deleted);
+  return {rows,total,page,size};
+ }
  if(resource==='roles'){required(actor,'roles','view');return {rows:(await db.query('SELECT * FROM roles ORDER BY name')).rows,permissions:(await db.query('SELECT * FROM role_permissions')).rows};}
  const cfg=orgResources[resource];if(cfg){required(actor,cfg.permission,'view');return {rows:(await db.query(`SELECT * FROM ${cfg.table} ORDER BY name`)).rows};}throw new AppError(404,'Bölüm bulunamadı.');}
