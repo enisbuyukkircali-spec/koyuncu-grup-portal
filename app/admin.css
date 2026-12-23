@@ -44,15 +44,15 @@
 
 /* Shared employee portal: the dashboard's visual language continues inside every section. */
 .portal{display:grid;grid-template-columns:212px minmax(0,1fr);align-items:stretch}
-.portal>.sidebar{position:relative;inset:auto;width:auto;height:auto;max-height:none;overflow:visible;border-radius:0;border:0;background:linear-gradient(160deg,#001e35,#001326);z-index:30}
+.portal>.sidebar{position:sticky;inset:0 auto auto;align-self:start;width:auto;height:100vh;height:100dvh;border-radius:0;border:0;background:linear-gradient(160deg,#001e35,#001326);z-index:30}
 .portal>.workspace{margin-left:0;min-width:0}
-.portal .sidebar .logo{height:90px;border-bottom:1px solid #ffffff0d;margin:0 16px 14px}
-.portal .sidebar nav{padding:0 12px;overflow:visible;flex:none}
+.portal .sidebar .logo{flex:none;height:90px;border-bottom:1px solid #ffffff0d;margin:0 16px 14px}
+.portal .sidebar nav{padding:0 12px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#51718a transparent}
 .portal .nav-item{height:auto;min-height:43px;gap:12px;padding:10px 12px;font-size:12px;line-height:1.45;white-space:normal;text-decoration:none;color:#c4d3e2;border-radius:9px;margin-bottom:3px;transition:background .15s,color .15s}
 .portal .nav-item span{min-width:0;overflow-wrap:anywhere}
 .portal .nav-item:hover{background:#ffffff0a;color:white}
 .portal .nav-item.active{background:linear-gradient(110deg,#0c416b,#073352);color:#fff;box-shadow:inset 3px 0 #55b8fa}
-.portal .sidebar-bottom{margin:32px 25px;padding:24px 0 0;border-top:1px solid #ffffff12;font-size:15px;color:#8ac7e5}
+.portal .sidebar-bottom{display:block;flex:none;margin:auto 25px max(24px,env(safe-area-inset-bottom));padding:18px 0 0;border-top:1px solid #ffffff12;font-size:15px;color:#8ac7e5}
 .portal .sidebar-bottom svg{display:none}.portal .sidebar-bottom span{border:0;padding:0}
 .portal-inner{background:radial-gradient(ellipse at 90% 0,#e8f2ff 0,transparent 45%),#f4f7fb;min-height:100dvh}
 .portal-inner>.workspace{display:flex;flex-direction:column}
@@ -97,6 +97,11 @@
  .portal{display:block}.portal>.sidebar{position:fixed;inset:0 auto 0 0;width:min(280px,85vw);height:100dvh;overflow-y:auto;overscroll-behavior:contain;z-index:120;transform:translateX(-100%);transition:transform .2s ease}
  .portal>.sidebar.open{transform:translateX(0)}.portal .sidebar .logo{height:86px;justify-content:flex-start;padding-left:8px}.portal .mobile-close{display:block;position:absolute;top:29px;right:16px;color:#fff}.portal .scrim{display:block;position:fixed;inset:0;background:#00172d73;backdrop-filter:blur(3px);z-index:110}.portal .hamburger{display:flex;align-items:center;justify-content:center;min-height:40px}
  .portal .nav-item{font-size:13px;min-height:45px}.portal>.workspace{margin:0}.portal-inner .header{padding:12px 16px;gap:10px;min-height:68px}.portal-inner .global-search{width:100%;height:38px}.portal-inner .header-right{gap:5px}.portal-breadcrumb{padding:20px 18px 0;font-size:10px}.portal-breadcrumb small{display:none}.portal-page-body .admin-content,.portal-page-body>.brand-page,.portal-page-body .calendar-page{padding:22px 16px 30px}.portal-page-body .a-card{padding:20px;border-radius:13px}.portal-page-body .a-filters{padding:16px;gap:14px}.portal-page-body .a-actions{gap:9px}.portal-page-body .a-field input,.portal-page-body .a-field select,.portal-page-body .a-filters>input,.portal-page-body .a-filters>select{font-size:16px}.portal-page-footer{padding:18px;font-size:9px}.portal-page-body .a-table-wrap{max-width:100%;overflow:auto}.portal-page-body .form-grid{gap:18px}
+}
+@media(max-height:640px){
+ .portal .sidebar .logo{height:66px;margin-bottom:8px}
+ .portal .sidebar-bottom{margin-bottom:max(12px,env(safe-area-inset-bottom));padding-top:10px;line-height:1.35}
+ .portal .mobile-close{top:20px}
 }
 @media(prefers-reduced-motion:reduce){.portal .sidebar,.portal .nav-item,.portal-page-body .a-button,.portal-page-body .a-primary{transition:none}}
 /* Keep incomplete filter rows proportional instead of stretching the final field. */
