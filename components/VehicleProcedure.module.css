@@ -1,0 +1,115 @@
+.card,.memo {color:#142d48;min-width:0;overflow-wrap:anywhere}
+.card svg,.memo svg {flex:none}
+.card {grid-column:1/-1;display:grid;grid-template-columns:30% minmax(0,1fr);border:1px solid #e2eaf4;
+  background:white;text-decoration:none;border-radius:15px;overflow:hidden;container-type:inline-size}
+.art {position:relative;background:linear-gradient(125deg,#0a365b,#075599);padding:30px 26px;
+  display:flex;flex-direction:column;gap:32px;justify-content:space-between;overflow:hidden}
+.art>svg {position:absolute;color:#ffffff34;right:4px;top:36px;transform:rotate(14deg)}
+.art>span {font-size:23px;line-height:1.15;letter-spacing:-.7px;color:white;font-weight:600;z-index:1}
+.logo {width:133px;display:flex;align-items:center;justify-content:center;height:33px;overflow:hidden}
+.logo img {width:100%;height:auto;flex:none}
+.art .logo {background:white;border-radius:7px;padding:6px 10px;height:40px;width:130px;z-index:1}
+.teaser {padding:28px 34px 30px;min-width:0}
+.teaser h2 {font-size:24px;letter-spacing:-.7px;line-height:1.2;margin:19px 0 9px}
+.teaser p {color:#485e73;font-size:14px;line-height:1.65}
+.go {display:flex;align-items:center;font-weight:600;color:#0766c2;margin-top:18px;gap:7px;font-size:13px}
+.card:hover .go,.card:focus-visible .go {text-decoration:underline}
+.mast,.meta,.meta span {display:flex;align-items:center}
+.mast {justify-content:space-between;gap:10px;flex-wrap:wrap}
+.meta {flex-wrap:wrap;gap:10px 17px;font-size:13px;color:#536781}
+.meta b {font-weight:600;background:#eaf4ff;color:#0560b3;padding:6px 12px;border-radius:6px;font-size:12px}
+.meta span {gap:6px;flex-wrap:wrap}
+.meta time {color:#263f5e;font-weight:600}
+.memo p.intro {color:#344e66;line-height:1.58;font-size:15px;margin:15px 0 23px;max-width:1030px;text-wrap:pretty}
+.conditions {display:grid;grid-template-columns:1.23fr 1fr;gap:5%;padding:24px 0 20px;border-top:1px solid #e6edf5}
+.memo .conditions h2,.memo .models h2 {font-size:18px;letter-spacing:-.44px;color:#142d48;line-height:1.25;margin-bottom:17px}
+.rule {display:flex;align-items:flex-start;gap:14px;margin-top:18px}
+.rule i {color:#146dcc;display:flex;flex:none;align-items:center;justify-content:center;height:37px;width:37px;
+  border-radius:10px;background:#edf6ff}
+.memo .rule h3 {font-weight:bold;font-size:14px;margin:0 0 3px;color:#18344f}
+.memo .rule p {font-size:13.5px;line-height:1.55;color:#455e76}
+.rule p strong {color:#18344f}
+.limits table {font-size:14px;border-spacing:0;width:100%;overflow:hidden;border-radius:10px;border:1px solid #e2eaf3;color:#334e68}
+.limits td,.limits th {text-align:left;padding:14px 18px}
+.limits th {background:#103657;color:white;font-size:12.5px;font-weight:600}
+.limits td {border-top:1px solid #e4edf7}
+.limits tbody tr:nth-child(2) {background:#f6f9fd}
+.limits td:last-child,.limits th:last-child {text-align:right}
+.limits td:last-child {color:#103657;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.memo .limits p.explain {font-size:13px;display:flex;align-items:flex-start;gap:8px;color:#586e84;line-height:1.6;margin-top:13px}
+.explain svg {color:#146dcc;margin-top:2px}
+.warning {color:#a65d0c;background:#fff8e9;display:flex;align-items:flex-start;gap:12px;border-radius:9px;padding:14px 17px;margin-top:5px}
+.memo .warning p {font-size:13.5px;line-height:1.55;color:#654923}
+.warning strong {color:#73420b}
+.models {margin-top:26px}
+.groups {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:14px}
+.group {border:1px solid #e2eaf3;border-radius:11px;overflow:hidden}
+.groupTitle {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#eaf3ff;
+  border-top:3px solid #2864c9;padding:11px 14px;color:#164b97;font-size:13px;font-weight:600;gap:6px}
+.group:nth-child(2) .groupTitle {background:#f1edff;border-color:#7552ce;color:#5f3fa5}
+.group:nth-child(3) .groupTitle {background:#fff4e5;border-color:#d68517;color:#8c4b05}
+.memo .groupTitle h3 {color:inherit;margin:0;font-size:14px}
+.group dl,.group dd {margin:0}
+.group dl>div {display:grid;grid-template-columns:52px 1fr;gap:8px;font-size:13px;line-height:1.5;
+  color:#354f65;border-top:1px solid #e7edf4;padding:8px 14px}
+.group dl>div:nth-child(even) {background:#f7f9fc}
+.group dt {color:#193856;font-weight:600}
+.memo p.note {margin-top:20px;color:#586e84;line-height:1.55;font-size:12.5px}
+.compact {grid-column:auto;display:flex;flex-direction:column;border-radius:8px}
+.compact .art {padding:12px;gap:8px;min-height:86px}
+.compact .art>span {font-size:14px;letter-spacing:-.2px}
+.compact .art .logo {width:88px;height:25px;padding:4px}
+.compact .teaser {padding:12px}
+.compact .teaser h2 {font-size:15px;letter-spacing:-.2px;margin:8px 0}
+.compact .meta {gap:7px;font-size:11px}
+.compact .teaser p {font-size:12px;line-height:1.4}
+.compact .go {font-size:12px;margin-top:10px}
+@media(max-width:1120px){
+  .conditions {gap:3%}
+  .limits td,.limits th {padding:12px}
+  .rule {gap:10px}
+  .groups {gap:8px}
+  .groupTitle,.group dl>div {padding:9px}
+  .group dl>div {grid-template-columns:44px 1fr;font-size:12px}
+  .art {padding:22px 16px}
+  .art>span {font-size:20px}
+  .teaser {padding:22px}
+}
+@media(max-width:970px){
+  .conditions,.groups {display:block}
+  .group+.group {margin-top:16px}
+  .group dl>div {font-size:14px;grid-template-columns:56px 1fr}
+  .limits {margin:24px 0 0}
+  .card {display:block}
+  .card:not(.compact) .art {flex-direction:row;align-items:center;gap:10px}
+  .art>svg {display:none}
+  .art>span {font-size:18px}
+  .groupTitle,.group dl>div {padding:10px 14px}
+}
+@media(max-width:720px){
+  .card.compact {grid-column:1/-1}
+  .mast {align-items:flex-start}
+  .mast .meta {align-items:flex-start;flex-direction:column}
+  .mast .logo {width:92px;height:26px}
+  .meta {font-size:12px;gap:8px}
+  .meta b {font-size:11px}
+  .memo p.intro {font-size:14px;line-height:1.6;margin:17px 0}
+  .conditions {padding:18px 0 12px}
+  .rule i {height:30px;width:30px}
+  .rule svg {width:18px}
+  .rule {margin-top:16px}
+  .limits td:last-child {font-size:14px}
+  .limits th {font-size:12px}
+  .limits td {font-size:13px}
+  .warning {padding:13px;gap:9px}
+  .teaser {padding:18px}
+  .art .logo {width:102px;height:31px}
+  .art>span {font-size:16px}
+  .teaser h2 {font-size:21px}
+}
+@media(max-width:370px){
+  .mast .logo {width:78px}
+  .meta span {font-size:11px;gap:3px}
+  .art {padding:14px}
+  .limits td,.limits th {padding:10px 8px}
+}
