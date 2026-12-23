@@ -1,4 +1,5 @@
 import {currentIdentity} from '@/lib/auth';
+import {canManageWindyHub} from '@/lib/permissions';
 import {identityFor} from '@/lib/auth-core';
 import {AppError,digest,readJSON} from '@/lib/security';
 import {fail,json} from '@/lib/http';
@@ -21,7 +22,7 @@ export async function POST(request:Request){
       await lock(db);
       const live=await identityFor(db,actor.id);
       if(!live||live.must_change_password||live.username!==actor.username||
-         !live.roles.includes('SUPER_ADMIN'))throw new AppError(403,'Oturum yetkisi değişti.');
+         !canManageWindyHub(live))throw new AppError(403,'Oturum yetkisi değişti.');
       return importRoster(db,live.id,JSON.parse(source),apply,renew,approved);
     });
     return json(result);

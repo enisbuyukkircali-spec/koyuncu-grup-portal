@@ -12,7 +12,7 @@ type Table='companies'|'locations'|'departments'|'job_titles';
 type Org={kind:Table;id:string;name:string;active:boolean;company_id:string|null;department_id:string|null;code:string};
 type Account={
   id:string;username:string;name:string;email:string;personnel_no:string;active:boolean;
-  roles:string[];pending:boolean;hub:boolean;unit_id:string|null;directory:boolean
+  roles:string[];pending:boolean;hub:boolean;owner:boolean;unit_id:string|null;directory:boolean
 };
 const fold=(s:string)=>foldText(s.trim().replace(/\s+/g,' ')).normalize('NFKD').replace(/\p{M}/gu,'');
 function ensure(valid:unknown,message:string):asserts valid{
@@ -26,7 +26,9 @@ const accounts=`SELECT id,username,first_name||' '||last_name AS name,email,pers
   (status='ACTIVE' AND archived_at IS NULL) AS active,show_in_directory AS directory,unit_id,
   must_change_password AS pending, ARRAY(SELECT role_id FROM user_roles ur WHERE ur.user_id=u.id) AS roles,
   EXISTS(SELECT FROM user_permission_overrides o WHERE o.user_id=u.id AND o.allowed
-   AND o.permission_id IN ('windyhub.view','windyhub.manage')) AS hub FROM users u`;
+   AND o.permission_id='windyhub.view') AS hub,
+  EXISTS(SELECT FROM user_permission_overrides o WHERE o.user_id=u.id AND o.allowed
+   AND o.permission_id='windyhub.manage') AS owner FROM users u`;
 const incoming=`WITH src AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS s(
   id uuid, username text, first_name text, last_name text, email text, personnel_no text,
   company_id uuid, department_id uuid, location_id uuid, job_title_id uuid, manager_user_id uuid,
@@ -59,7 +61,7 @@ export async function importRoster(db:DB,actor:string,staff:Staff[],apply:boolea
     'Çalışan rolü veya rehber erişimi kontrol edilmeli.');
   for(const s of legacy){
     const u=byLogin.get(s.username);
-    ensure(u&&u.active&&!u.hub&&u.id!==actor&&fold(u.name)===fold(s.first+' '+s.last)&&
+    ensure(u&&u.active&&!u.owner&&u.hub===(s.role==='SUPER_ADMIN')&&u.id!==actor&&fold(u.name)===fold(s.first+' '+s.last)&&
       u.roles.length===1&&u.roles[0]===(s.role==='SUPER_ADMIN'?'EMPLOYEE':'HR_ADMIN'),
       'Mevcut bir hesabın kimliği, durumu veya rolü değişti.');
   }
@@ -112,7 +114,7 @@ export async function importRoster(db:DB,actor:string,staff:Staff[],apply:boolea
     '144 yeni hesap · Kişiye özel geçici şifre ve ilk girişte zorunlu değişiklik',
     '3 mevcut hesap · Şirket, departman, lokasyon, ünvan, yönetici ve rehber görünürlüğü eşleştirilecek.',
     'Süper Yönetici olacak hesaplar — '+admins.map(s=>s.first+' '+s.last+(s.existing?' (mevcut)':' (yeni)')).join(', '),
-    'Mevcut İK yöneticisinin yetkileri ve şifresi korunacak. WindyHub erişimi verilmeyecek.',
+    'Mevcut İK yöneticisinin yetkileri ve şifresi korunacak. Mevcut iki WindyHub izni korunacak. Yeni erişim verilmeyecek.',
     ...tables.map((t,i)=>add.filter(o=>o.kind===t).length+' yeni '+['şirket','departman','lokasyon','ünvan'][i]),
     ...pending.map(r=>r.first_name+' '+r.last_name+' hâlâ geçici şifre aşamasında.')];
   if(!apply)return {summary,pendingAdmins:pending.length,canApply:true};
@@ -161,13 +163,15 @@ export async function importRoster(db:DB,actor:string,staff:Staff[],apply:boolea
       AND u.job_title_id=s.job_title_id AND u.manager_user_id IS NOT DISTINCT FROM s.manager_user_id
       AND ((s.existing AND NOT s.renew) OR (u.must_change_password AND c.password_hash=s.password_hash))
       AND NOT EXISTS(SELECT 1 FROM user_permission_overrides o WHERE o.user_id=u.id AND o.allowed
-        AND o.permission_id IN ('windyhub.view','windyhub.manage'))`,payload)).rows;
+        AND o.permission_id='windyhub.manage')
+      AND EXISTS(SELECT 1 FROM user_permission_overrides o WHERE o.user_id=u.id AND o.allowed
+        AND o.permission_id='windyhub.view') = s.promote`,payload)).rows;
   ensure(check.length===staff.length,'Aktarım doğrulanamadı. Değişiklikler geri alındı.');
   await db.query(`INSERT INTO audit_logs(id,actor_user_id,action,entity_type,entity_id)
     VALUES(gen_random_uuid(),$1,'staff.imported','staff_import',$2)`,[actor,batch]);
   return {canApply:false,pendingAdmins:0,summary:[
     '147 kişi rehberde doğrulandı. 144 yeni kullanıcı ve '+existingIds.length+' mevcut hesap.',
-    '4 Süper Yönetici, 1 mevcut İK yöneticisi ve 142 çalışan. WindyHub erişimi verilmedi.',
+    '4 Süper Yönetici, 1 mevcut İK yöneticisi ve 142 çalışan. Mevcut iki WindyHub izni korundu. Yeni erişim verilmedi.',
     'İlk şifre değişikliği zorunlu olan yeni hesap sayısı 144.',
     ...records.filter(r=>r.renew).map(r=>r.username+' geçici şifresi yenilendi.')]};
 }
