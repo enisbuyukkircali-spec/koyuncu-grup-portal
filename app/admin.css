@@ -134,3 +134,11 @@
   .account-change-dialog{padding:20px}
   .account-change-dialog .a-actions>button{flex:1 1 150px}
 }
+
+.permission-grid{align-items:start}
+.permission-grid fieldset{min-width:0}
+.permission-check small{font-size:11px;line-height:1.4;margin-bottom:4px}
+.other-content-rights{grid-column:1/-1;border-top:1px solid var(--a-line);margin-top:6px}
+.other-content-rights summary{cursor:pointer;padding:12px 0 6px;font-size:12px;font-weight:600;color:var(--a-blue)}
+.other-content-rights>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding-top:10px}
+@media(max-width:720px){.other-content-rights>div{grid-template-columns:1fr}}

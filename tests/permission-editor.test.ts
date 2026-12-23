@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {portalMenu} from '../lib/portal-menu';
+import {editorLabel,managementChoices,otherContentChoices,portalChoicesFor,retainedOverrides} from '../lib/permission-editor';
+import {WINDYHUB_MANAGER,WINDYHUB_VIEW,rolePermissionIds,can,type Identity} from '../lib/permissions';
+
+const manager:Identity={
+  id:'owner',first_name:'Test',last_name:'Manager',username:'owner',email:'owner@example.test',photo:null,
+  must_change_password:false,roles:['SUPER_ADMIN'],permissions:[WINDYHUB_MANAGER,WINDYHUB_VIEW]
+};
+
+test('employee permissions follow the portal menu with a separate home permission',()=>{
+  const entries=portalChoicesFor(manager,true);
+  assert.deepEqual(entries.map(p=>p.name),[
+    'Ana Sayfa','Duyurular','Haberler','Zimmetlerim','Koyuncu Akademi','Anketler','WindyHub','Ajandam','Kurumsal İletişim','Ayarlar'
+  ]);
+  assert.deepEqual(entries.slice(1),portalMenu);
+  const ids=[...entries,...managementChoices,...otherContentChoices].map(p=>p.id);
+  assert.equal(new Set(ids).size,ids.length);
+  assert.equal(entries[0].id,'portal.home.view');
+  assert.equal(editorLabel('admin.view'),'Ayarlar');
+  assert.equal(editorLabel('portal.communications.view'),'Haberler');
+  assert.equal(editorLabel('corporate_communications.view'),'Kurumsal İletişim');
+  for(const key of ['requests','directory','documents','events','hr','company','feedback','it','sustainability','help']){
+    assert.ok(!ids.includes('portal.'+key+'.view'));
+  }
+  assert.ok(managementChoices.some(p=>p.id==='users.manage'));
+  assert.ok(otherContentChoices.some(p=>p.id==='documents.view'));
+  assert.ok(otherContentChoices.some(p=>p.id==='events.publish'));
+  assert.ok(!managementChoices.some(p=>/^(documents|events)\./.test(p.id)));
+});
+
+test('WindyHub can only be assigned individually by an authorized manager',()=>{
+  assert.ok(portalChoicesFor(manager,true).some(p=>p.id===WINDYHUB_VIEW));
+  for(const actor of [manager,{...manager,permissions:[]},{...manager,permissions:[WINDYHUB_VIEW]},{...manager,must_change_password:true}]){
+    assert.ok(!portalChoicesFor(actor,false).some(p=>p.id===WINDYHUB_VIEW));
+    if(actor!==manager)assert.ok(!portalChoicesFor(actor,true).some(p=>p.id===WINDYHUB_VIEW));
+  }
+  assert.ok(!rolePermissionIds.includes(WINDYHUB_VIEW));
+  for(const p of portalChoicesFor(manager,false))assert.ok(rolePermissionIds.includes(p.id));
+  const newsOnly={...manager,roles:['EMPLOYEE'],permissions:['portal.communications.view']};
+  assert.deepEqual(portalMenu.filter(p=>can(newsOnly,p.id)).map(p=>p.name),['Haberler']);
+});
+
+test('role changes preserve undisplayed grants, explicit denials and individual report access',()=>{
+  const keep={'portal.directory.view':true,'portal.documents.view':false,'my_area.view':false,[WINDYHUB_VIEW]:true};
+  assert.deepEqual(retainedOverrides({...keep,'portal.announcements.view':true,'calendar.view_own':false,'admin.view':true}),keep);
+  assert.deepEqual(retainedOverrides({[WINDYHUB_VIEW]:false}),{[WINDYHUB_VIEW]:false});
+  assert.deepEqual(retainedOverrides({}),{});
+});

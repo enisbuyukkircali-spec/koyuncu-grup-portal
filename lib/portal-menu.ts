@@ -1,0 +1,15 @@
+import {portalContentPermission} from './content-shared';
+import {WINDYHUB_VIEW} from './permissions';
+
+// Both the sidebar and the permission editors use the actual page access keys.
+export const portalMenu = [
+  {name:'Duyurular', id:portalContentPermission.announcements},
+  {name:'Haberler', id:portalContentPermission.news},
+  {name:'Zimmetlerim', id:'portal.assets.view'},
+  {name:'Koyuncu Akademi', id:'academy.view'},
+  {name:'Anketler', id:'surveys.view_own'},
+  {name:'WindyHub', id:WINDYHUB_VIEW},
+  {name:'Ajandam', id:'calendar.view_own'},
+  {name:'Kurumsal İletişim', id:'corporate_communications.view'},
+  {name:'Ayarlar', id:'admin.view'},
+] as const;
