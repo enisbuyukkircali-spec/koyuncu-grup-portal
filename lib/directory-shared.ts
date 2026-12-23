@@ -7,3 +7,10 @@ export type SearchRow={id:string;title:string;link:string};
 export type SearchGroup={kind:string;label:string;rows:SearchRow[]};
 export function foldText(value:string){return value.replace(/[ÇĞİIÖŞÜçğıöşü]/g,c=>({'Ç':'c','Ğ':'g','İ':'i','I':'i','Ö':'o','Ş':'s','Ü':'u','ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u'}[c]!)).toLowerCase();}
 export function shortDate(v:string){const [y,m,d]=v.split('-');return `${Number(d)} ${new Date(Date.UTC(2000,Number(m)-1,1)).toLocaleDateString('tr-TR',{month:'long',timeZone:'UTC'})}`;}
+
+// Use the same threshold on the client, SSR and API. Spaces, punctuation and
+// standalone combining marks do not count. Numeric extensions remain searchable.
+export function directoryQuery(raw:string) {
+  const query=raw.normalize('NFC').slice(0,100).trim().replace(/\s+/g,' ');
+  return (query.match(/[\p{L}\p{N}]/gu)?.length??0)>=3?query:'';
+}
