@@ -1,0 +1,121 @@
+.detail {
+  max-width:1150px;
+  margin:0 auto;
+  font:410 16px/1.48 var(--body);
+  color:var(--copy);
+  overflow-wrap:anywhere;
+}
+.detail p {margin:0;text-wrap:pretty}
+.detail svg {flex-shrink:0}
+.detail a {text-decoration:none}
+.detail a:hover,.checkedState button:hover {text-decoration:underline;text-underline-offset:3px}
+.actions,.pager,.mast,.meta,.inline,.print,.related,.checkedState {display:flex;align-items:center}
+.actions {gap:18px;padding-bottom:22px;font-size:15px}
+.actions>.inline {margin-right:auto}
+.inline,.print {gap:8px;line-height:1.25;font-weight:560;color:var(--accent);width:fit-content}
+.pager {gap:5px}
+.pager a {display:grid;place-items:center;width:35px;height:36px}
+.pager a:hover,.print:hover {background:#edf3f5}
+.detail button {background:none;color:var(--accent);border:0;cursor:pointer;font:560 1em/1.25 var(--body)}
+.detail .print {padding:6px 0 6px 18px;border-left:1px solid var(--line)}
+.mast {gap:18px;justify-content:space-between}
+.detail .mast h1 {max-width:935px;margin:0;letter-spacing:-.035em;font-size:clamp(32px,2.75vw,44px)}
+.logo {width:132px;flex-shrink:0;height:43px;object-fit:cover}
+.meta {flex-wrap:wrap;gap:7px 14px;color:var(--muted);font-size:14px;margin-top:14px}
+.meta b {color:#80532d;font-weight:610}
+.meta span {display:inline-flex;gap:6px;align-items:center}
+.meta span+span {padding-left:13px;border-left:1px solid var(--line);line-height:1.1}
+.detail .intro {font-size:18px;line-height:1.46;max-width:90ch;margin-top:16px}
+.conditions {
+  border-top:1px solid #c7d0d6;margin-top:23px;padding:24px 0 23px;
+  display:grid;align-items:start;gap:4.4%;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)
+}
+.detail .conditions h2,.detail .part h2 {font-size:23px;line-height:1.16;margin-bottom:18px}
+.point {display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px}
+.point+.point {margin-top:17px}
+.point>svg {color:#486881;margin-top:1px}
+.detail .point h3 {margin:0;color:var(--ink);font:620 17px/1.3 var(--body)}
+.point p {font-size:16px;line-height:1.43;margin-top:4px}
+.checks {min-width:0;font-size:16.5px}
+.detail .conditions .checks h2 {margin-bottom:11px}
+.marks {display:grid;gap:1px}
+.marks label {display:flex;align-items:flex-start;line-height:1.34;gap:12px;cursor:pointer;padding:5px 0;color:#253e50}
+.marks label span {text-wrap:pretty;overflow-wrap:anywhere}
+.marks input {accent-color:#254b66;width:17px;height:17px;flex:none;margin:3px 0 0;cursor:pointer}
+.marks label:hover {color:#0c6387}
+.checks p {font-size:16px;line-height:1.43;color:#495d6e;margin-top:15px}
+.checkedState {font-size:14px;gap:8px 18px;flex-wrap:wrap;margin-top:14px;color:#5e6971}
+.checkedState button {padding:0}
+.warning {
+  border-left:3px solid #8e592b;background:#faf5ec;color:#654923;padding:14px 18px;
+  display:flex;align-items:flex-start;gap:12px;line-height:1.43;font-weight:500;margin:0 0 28px
+}
+.warning svg {color:#92591a;margin-top:1px}
+.part {
+  display:grid;grid-template-columns:26% minmax(0,1fr);gap:5%;
+  border-top:1px solid var(--line);padding-top:18px;margin:23px 0
+}
+.part p {font-size:16px;line-height:1.5}
+.part p+p {margin-top:12px}
+.part p strong {font-weight:625;color:var(--ink)}
+.note {font-size:15px;line-height:1.43;color:var(--muted);margin:23px 0}
+.note .inline {margin-top:10px}
+.related {border-top:1px solid var(--line);padding-block:18px;gap:12px 28px;flex-wrap:wrap}
+.related a {font-size:15px}
+.related strong {font-weight:600;color:var(--ink)}
+.end {border-top:1px solid var(--line);padding-top:17px;font-size:14px}
+@media (max-width:1190px) {
+  .conditions {gap:3%;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:1023px) {
+  .detail .mast h1 {font-size:34px}
+  .logo {width:110px}
+}
+@media (max-width:810px) {
+  .conditions,.part {display:block}
+  .checks {margin-top:24px;padding-top:21px;border-top:1px solid var(--line)}
+  .marks label {padding:8px 0;min-height:42px}
+  .checkedState button {min-height:32px}
+  .detail .part h2 {margin-bottom:12px}
+  .print {display:none}
+  .actions {gap:12px}
+  .pager a {width:40px;height:42px}
+}
+@media (max-width:610px) {
+  .actions {padding-bottom:12px;gap:5px;font-size:14px}
+  .pager {gap:0}
+  .inline {gap:5px}
+  .meta {font-size:13.5px;gap:6px 10px;margin-top:9px}
+  .meta span+span {padding-left:0;border:0}
+  .meta span:has(time) {flex-basis:100%}
+  .mast {display:grid;gap:15px}
+  .logo {grid-row:1;width:93px;height:25px}
+  .detail .mast h1 {font-size:29px;text-wrap:pretty}
+  .detail .intro {font-size:16.5px;margin-top:13px}
+  .conditions {padding:18px 0;margin-top:17px}
+  .detail .conditions h2,.detail .part h2 {font-size:21px}
+  .detail .conditions h2 {margin-bottom:15px}
+  .point {grid-template-columns:20px minmax(0,1fr);gap:11px}
+  .point>svg {width:19px;height:20px}
+  .point+.point {margin-top:14px}
+  .detail .point h3 {font-size:16.5px}
+  .warning {padding:12px;gap:10px;font-size:15.5px;margin-bottom:20px}
+  .related {display:grid;gap:15px}
+  .related a {line-height:1.4}
+}
+@media print {
+  :global(.portal-inner):has(.detail) :global(.sidebar),
+  :global(.portal-inner):has(.detail) :global(.header),
+  :global(.portal-inner):has(.detail) :global(.portal-breadcrumb),
+  :global(.portal-inner):has(.detail) :global(.portal-page-footer),
+  .actions,.related,.checkedState,.end,.note .inline {display:none!important}
+  :global(.portal-inner):has(.detail) :global(.workspace) {margin:0!important}
+  .detail {font-size:11pt;print-color-adjust:exact}
+  .detail .mast h1 {font-size:25pt}
+  .conditions,.part {display:block}
+  .detail .part h2 {margin-bottom:8px}
+  .point,.warning,.marks label,.part p,.checks p {font-size:11pt;break-inside:avoid}
+  .detail h2,.detail h3 {break-after:avoid}
+  .marks input {width:14px;height:14px;margin-top:2px}
+  .marks label {padding:4px 0;min-height:0}
+}

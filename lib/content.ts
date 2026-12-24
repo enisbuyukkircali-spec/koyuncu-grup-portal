@@ -69,3 +69,14 @@ export async function acknowledgementReport(actor:Identity,kind:ContentKind,id:s
  if(!['announcements','documents'].includes(kind))throw new AppError(404,'Bulunamadı.');permit(actor,kind+'.manage');guid.parse(id);
  const result=(await database().query<Row>(`WITH eligible AS (SELECT u.id,concat_ws(' ',u.first_name,u.last_name) AS name,c.acknowledgement_revision AS revision,a.acknowledged_at FROM ${kind} c CROSS JOIN users u LEFT JOIN content_acknowledgements a ON a.kind=$2 AND a.content_id=c.id AND a.revision=c.acknowledgement_revision AND a.user_id=u.id WHERE c.id=$1 AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL AND ${permissionSQL('u',portalContentPermission[kind])} AND (c.audience_all OR EXISTS(SELECT 1 FROM ${kind}_audience t WHERE t.content_id=c.id AND (t.user_id=u.id OR t.company_id=u.company_id OR t.location_id=u.location_id OR t.department_id=u.department_id OR t.unit_id=u.unit_id OR EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id AND r.active WHERE ur.user_id=u.id AND ur.role_id=t.role_id))))) SELECT count(*)::int AS target,count(acknowledged_at)::int AS acknowledged,(count(*)-count(acknowledged_at))::int AS pending,COALESCE((SELECT jsonb_agg(r) FROM (SELECT * FROM eligible ORDER BY name,id LIMIT 100)r),'[]'::jsonb) AS rows FROM eligible`,[id,kind])).rows[0];return result;
 }
+
+// The index and related links must respect the very same audience as the detail page.
+export async function visibleOperationPosts(actor:Identity) {
+  portalPermit(actor,'announcements');
+  return (await database().query<{slug:string;title:string;body:string}>(`
+    WITH viewer AS (${viewer})
+    SELECT c.slug,c.title,c.body FROM announcements c CROSS JOIN viewer v
+    WHERE ${visibility('announcements')} AND c.slug LIKE 'windycar-op-%'
+    ORDER BY c.pinned DESC,c.priority DESC,c.publish_at DESC,c.id
+  `,[actor.id,actor.roles])).rows;
+}

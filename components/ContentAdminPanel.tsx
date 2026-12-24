@@ -1,4 +1,5 @@
 'use client';
+import {parseOperation} from '@/lib/operation-procedure';
 import WorkflowNav from './WorkflowNav';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
@@ -34,7 +35,10 @@ export default function ContentAdminPanel({actor,path,initial}:{actor:Identity;p
  const filter=(key:string,label:string,rows:Row[])=><Field key={key} label={label}><select value={filters[key]??''} onChange={e=>setFilters({...filters,[key]:e.target.value,page:1})}><option value="">Tümü</option>{rows.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>;
  async function save(publish=false){const result=await run(async()=>{if(home)return api('homepage','PATCH',form);const keys=[...commonKeys.filter(k=>kind!=='events'||k!=='category_id'),...(kind==='events'?eventKeys:kind==='documents'?docKeys:[]),...(['announcements','documents'].includes(kind)?['acknowledgement_required']:[]),...(kind==='announcements'?['pinned']:[])];const payload=Object.fromEntries(keys.filter(k=>form[k]!==undefined).map(k=>[k,dateKeys.includes(k)?iso(form[k]):form[k]]));const result=await api(section+(id?'/'+id:''),id?'PATCH':'POST',payload);if(publish)await api(section+'/'+result.id+'/publish','POST',{});return result;});if(result&&!home){router.push(permit('view')?'/admin/'+section+'/'+result.id:'/admin');router.refresh();}}
  const detail=data.item;
- return <div className="admin-shell"><aside className="admin-nav"><Link className="admin-brand" href="/admin"><Image src="/brand/koyuncu-grup.png" alt="Koyuncu Grup" width={145} height={51}/></Link><small>YÖNETİM PANELİ</small><Link href="/admin">Yönetim Özeti</Link>{[['users','Kullanıcılar'],['companies','Şirketler'],['locations','Lokasyonlar'],['departments','Departmanlar'],['units','Birimler'],['job-titles','Ünvanlar'],['roles','Roller & Yetkiler'],['settings','Sistem Ayarları']].filter(([r])=>canAction(actor,r==='job-titles'?'jobtitles':r,'view')).map(([r,n])=><Link key={r} href={'/admin/'+r}>{n}</Link>)}<InventoryNav actor={actor}/><ContentNav actor={actor}/><WorkflowNav actor={actor}/><Link className="back-portal" href="/">← Çalışan Portalı</Link></aside><div className="admin-main"><header className="admin-header"><span>Koyuncu Grup <b>/ İçerik Yönetimi</b></span><ProfileMenu actor={actor}/></header><main className="admin-content"><div className="admin-heading"><div><span className="eyebrow">İÇERİK YÖNETİMİ</span><h1>{home?'Ana Sayfa Yönetimi':contentNames[kind]+(isNew?' · Yeni Kayıt':editing?' · Düzenle':id?' · Detay':'')}</h1></div>{!home&&!id&&!editing&&permit('create')&&<Link className="a-primary" href={'/admin/'+section+'/new'}>+ Yeni Kayıt</Link>}</div>{error&&<p className="form-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+ return <div className="admin-shell"><aside className="admin-nav"><Link className="admin-brand" href="/admin"><Image src="/brand/koyuncu-grup.png" alt="Koyuncu Grup" width={145} height={51}/></Link><small>YÖNETİM PANELİ</small><Link href="/admin">Yönetim Özeti</Link>{[['users','Kullanıcılar'],['companies','Şirketler'],['locations','Lokasyonlar'],['departments','Departmanlar'],['units','Birimler'],['job-titles','Ünvanlar'],['roles','Roller & Yetkiler'],['settings','Sistem Ayarları']].filter(([r])=>canAction(actor,r==='job-titles'?'jobtitles':r,'view')).map(([r,n])=><Link key={r} href={'/admin/'+r}>{n}</Link>)}<InventoryNav actor={actor}/><ContentNav actor={actor}/><WorkflowNav actor={actor}/><Link className="back-portal" href="/">← Çalışan Portalı</Link></aside><div className="admin-main"><header className="admin-header"><span>Koyuncu Grup <b>/ İçerik Yönetimi</b></span><ProfileMenu actor={actor}/></header><main className="admin-content"><div className="admin-heading"><div><span className="eyebrow">İÇERİK YÖNETİMİ</span><h1>{home?'Ana Sayfa Yönetimi':contentNames[kind]+(isNew?' · Yeni Kayıt':editing?' · Düzenle':id?' · Detay':'')}</h1></div>{!home&&!id&&!editing&&permit('create')&&<Link className="a-primary" href={'/admin/'+section+'/new'}>+ Yeni Kayıt</Link>}</div>
+{kind==='announcements'&&!editing&&!id&&ready&&permit('create')&&permit('publish')&&actor.roles.includes('SUPER_ADMIN')&&
+  (options.categories??[]).filter((c:Row)=>c.name==='Operasyon').map((c:Row)=><ProcedureBatch key={c.id} categoryId={c.id} actorId={actor.id}/>)}
+{error&&<p className="form-error"  role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {home?<form className="content-form" onSubmit={e=>{e.preventDefault();void save();}}><p>Yerleşim sabittir. Yalnızca aşağıdaki metin ve görseller düzenlenebilir.</p><fieldset disabled={!permit('manage')||busy} style={{border:0,padding:0}}><section className="a-card"><h2>Karşılama Alanı</h2><div className="form-grid">{input('hero_title','Başlık ({ad} çalışanın adıyla değiştirilir)')}{input('hero_subtitle','Alt Başlık')}{upload('hero_image','Arka Plan Görseli')}{check('hero_active','Aktif')}</div></section><section className="a-card"><h2>Kurumsal Görsel</h2><div className="form-grid">{upload('corporate_image','Kurumsal Görsel')}{input('corporate_quote','Ana Söz')}{input('corporate_caption','Alt Yazı')}{check('corporate_active','Aktif')}</div></section><section className="a-card"><h2>Bölüm Başlıkları</h2><div className="form-grid">{input('announcements_title','Duyurular Başlığı','text',true)}{input('events_title','Etkinlikler Başlığı','text',true)}{input('news_title','Haberler Başlığı','text',true)}</div></section>{permit('manage')&&<button className="a-primary" disabled={busy}>Kaydet</button>}</fieldset></form>:
  editing?<form className="content-form" onSubmit={e=>{e.preventDefault();const button=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;void save(button?.dataset.publish==='1');}}><section className="a-card"><div className="form-grid">{input('title',kind==='events'?'Etkinlik Adı':'Başlık','text',true)}{input('slug','Slug (boşsa başlıktan oluşturulur)','text',false,!!id)}{kind!=='events'&&select('category_id','Kategori',options.categories??[],true)}{select('author_id','Yazar',options.user_id??[],true)}{input('summary',kind==='documents'?'Açıklama':'Kısa Açıklama / Özet')}{kind==='announcements'&&select('priority','Önem Derecesi',[{id:0,name:'Normal'},{id:1,name:'Önemli'},{id:2,name:'Acil'}],true)}{kind==='announcements'&&check('pinned','Sabitlenmiş Duyuru')}{['announcements','documents'].includes(kind)&&check('acknowledgement_required','Okudum / Bilgi Aldım zorunlu')}{input('publish_at','Yayın Başlangıcı (Türkiye saati)','datetime-local',true)}{kind==='announcements'&&input('expires_at','Yayın Bitişi (Türkiye saati)','datetime-local')}{kind!=='documents'&&upload('cover','Kapak Görseli')}{kind==='news'&&upload('thumbnail','Thumbnail')}{kind==='documents'&&<>{input('version','Versiyon','text',true)}{upload('file_data','Doküman (PDF / TXT)',true)}</>}</div>{kind!=='documents'&&<Field label={kind==='events'?'Etkinlik Açıklaması':'İçerik'}><textarea className="content-textarea" maxLength={50000} value={form.body??''} onChange={e=>set('body',e.target.value)}/><small>Düz metin ve paragraflar desteklenir; HTML çalıştırılmaz.</small></Field>}</section>
  {kind==='events'&&<section className="a-card"><h2>Etkinlik Bilgileri</h2><div className="form-grid">{input('event_start','Başlangıç Tarihi / Saati','datetime-local',true)}{input('event_end','Bitiş Tarihi / Saati','datetime-local',true)}{input('venue','Lokasyon / Mekan')}{check('online','Online etkinlik')}{form.online&&input('online_url','Online Link','url',true)}<Field label="Kapasite (opsiyonel)"><input type="number" min={1} value={form.capacity??''} onChange={e=>set('capacity',e.target.value?Number(e.target.value):null)}/></Field>{check('participation_required','Katılım yanıtı gerekiyor')}{form.participation_required&&input('rsvp_deadline','Son Katılım Tarihi / Saati','datetime-local')}</div></section>}
@@ -45,3 +49,72 @@ export default function ContentAdminPanel({actor,path,initial}:{actor:Identity;p
 }
 
 function AcknowledgementReport({section,id}:{section:string;id:string}){const [data,setData]=useState<Row|null>(null),[error,setError]=useState('');return <section><button className="a-button" onClick={()=>{void api(section+'/'+id+'/acknowledgements').then(setData).catch(e=>setError(e.message));}}>Okudum / Bilgi Aldım Raporu</button>{error&&<p role="alert">{error}</p>}{data&&<><p>Hedef Kitle: {data.target} · Okudu: {data.acknowledged} · Bekleyen: {data.pending}</p><p>İlk 100 kişi · Güncel içerik versiyonu</p><div className="a-table-wrap"><table className="a-table"><thead><tr><th>Çalışan</th><th>Versiyon</th><th>Okuma Tarihi</th></tr></thead><tbody>{data.rows.map((r:Row)=><tr key={r.id}><td>{r.name}</td><td>{r.revision}</td><td>{r.acknowledged_at?contentDate(r.acknowledged_at)+' '+contentTime(r.acknowledged_at):'Bekliyor'}</td></tr>)}</tbody></table></div></>}</section>}
+
+type BatchRow={slug:string;title:string;summary:string;body:string};
+type BatchFile={rows:BatchRow[];cover:string};
+// Temporary operator UI. Every write goes through the regular authenticated CMS
+// creation and publication actions, with their permission checks and audit trail.
+function ProcedureBatch({categoryId,actorId}:{categoryId:string;actorId:string}){
+ const [file,choose]=useState<BatchFile|null>(null);
+ const [busy,working]=useState(false);
+ const lock=useRef(false);
+ const [message,show]=useState('');
+ const [done,setDone]=useState<string[]>([]);
+ async function loadFile(input:File|undefined){
+   choose(null);setDone([]);show('');
+   if(!input)return;
+   try{
+     if(input.size>300000)throw Error();
+     const data:BatchFile=JSON.parse(await input.text());
+     if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data.cover)||!Array.isArray(data.rows)||data.rows.length!==12||
+       new Set(data.rows.map(x=>x.slug)).size!==12||data.rows.some(x=>!/^windycar-op-[a-z0-9-]+$/.test(x.slug)||
+       !x.title||x.title.length>200||!x.summary||x.summary.length>500||!parseOperation(x.body)||x.body.length>50000))throw Error();
+     choose(data);
+   }catch{show('Dosya doğrulanamadı. Hiçbir işlem yapılmadı.')}
+ }
+ async function publish(){
+   if(!file||lock.current||!categoryId)return;
+   lock.current=true;working(true);
+   try{
+     const confirmed:string[]=[];
+     setDone([]);
+     // Create in reverse order. Keep the preferred reading order on the dashboard.
+     const now=Date.now()-30000;
+     for(const record of [...file.rows].reverse()){
+       const {title,slug,body,summary}=record;
+       show(`${confirmed.length} / ${file.rows.length} · ${title}`);
+       const found=await api('announcements?'+new URLSearchParams({q:title}));
+       const existing=found.rows.find((r:Row)=>r.slug===slug);
+       if(!existing && found.rows.some((r:Row)=>r.title===title)) throw Error('Bu başlık başka bir duyuruda kullanılıyor.');
+       const id=existing?.id??(await api('announcements','POST',{
+         title,slug,summary,body,cover:file.cover,thumbnail:null,category_id:categoryId,
+         publish_at:new Date(now+confirmed.length*1000).toISOString(),expires_at:null,priority:0,
+         audience_all:true,targets:[],pinned:false,acknowledgement_required:false,
+       })).id;
+       if(!/^[a-f0-9-]{36}$/i.test(id))throw Error('Kayıt doğrulanamadı.');
+       const {item}=await api('announcements/'+id);
+       if(item.author_id!==actorId||item.category_id!==categoryId||!item.audience_all||item.body!==body||
+         item.title!==title||item.slug!==slug||item.summary!==summary||item.cover!==file.cover||item.expires_at||
+         item.acknowledgement_required||item.pinned)throw Error('Mevcut kayıtla içerik farklı. İşlem durduruldu.');
+       if(item.status==='DRAFT'&&!existing){
+         await api('announcements/'+id+'/publish','POST',{});
+       } else if(item.status!=='PUBLISHED'){
+         throw Error('Önceden oluşturulan taslak veya arşiv kaydını yönetim panelinden inceleyin.');
+       }
+       const verified=await api('announcements/'+id);
+       if(verified.item.display_status!=='PUBLISHED'||verified.item.body!==body||!verified.item.audience_all)throw Error('Yayın doğrulanamadı.');
+       confirmed.push(slug);setDone([...confirmed]);
+     }
+     show(`${confirmed.length} / ${file.rows.length} duyuru yayında. Tüm kayıtlar doğrulandı.`);
+   }catch(error){show('İşlem durdu. '+(error as Error).message)}
+   finally{working(false);lock.current=false}
+ }
+ return <details className="a-card" style={{marginBottom:20}}>
+  <summary style={{cursor:'pointer'}}>Operasyon duyurularını içe aktar</summary>
+  <p>Operasyon · Tüm kullanıcılar · Normal öncelik · Okuma onayı istenmez</p>
+  <label>Yayın dosyası <input type="file" disabled={busy} accept=".json" onChange={e=>void loadFile(e.target.files?.[0])}/></label>
+  {file&&<><ol>{file.rows.map(r=><li key={r.slug}>{r.title}{done.includes(r.slug)?' · Yayında':''}</li>)}</ol>
+    <button type="button" className="a-primary" disabled={busy||done.length===file.rows.length} onClick={()=>void publish()}>12 duyuruyu tüm kullanıcılara yayınla</button></>}
+  <p role="status" aria-live="polite">{message}</p>
+ </details>;
+}
