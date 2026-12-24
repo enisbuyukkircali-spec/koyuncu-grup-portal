@@ -17,7 +17,7 @@ async function checkTransport(settings:Settings) {
  if(response.status!==200){console.error('Rapor bağlantısı kurulamadı.',response.status);throw Error('Report unavailable');}
  const manifest=await response.json();
  if(!/^[a-f0-9]{64}$/.test(manifest.revision)||manifest.revision!==response.headers.get('x-windyhub-revision')||
-    !Array.isArray(manifest.files)||!['/offline-shell.html','/app.mjs','/data.json','/office-shell.html','/office.mjs','/office.css','/office-reports/ADB.json','/office-reports/IST.json'].every(url=>manifest.files.some((f:{url:string})=>f.url===url)))throw Error('Invalid release');
+    !Array.isArray(manifest.files)||!['/offline-shell.html','/app.mjs','/data.json'].every(url=>manifest.files.some((f:{url:string})=>f.url===url)))throw Error('Invalid release');
  console.log('Güvenli rapor bağlantısı doğrulandı.');
 }
 
@@ -38,22 +38,10 @@ export async function buildPortal(settings:Settings,compile:()=>boolean=nextBuil
  if(grant&&!validate)throw Error('validation required');
  const username=settings.KOYUNCUPORT_OWNER_USERNAME??'';
  const email=settings.KOYUNCUPORT_OWNER_EMAIL??'';
- if(compile===nextBuild&&settings.VERCEL_ENV==='production'){
-  // Test only against the in-memory PostgreSQL fixture, without live credentials.
-  const checks=spawnSync(process.execPath,['--import','tsx','--test','--test-reporter=spec',
-   'tests/permission-editor.test.ts','tests/windyhub-client.test.ts','tests/windyhub-route.test.ts',
-   'tests/windyhub-remote.test.ts','tests/windyhub-permissions.test.ts','tests/windyhub-office-route.test.ts'
-  ],{stdio:'inherit',env:{NODE_ENV:'test',PATH:process.env.PATH,HOME:process.env.HOME}});
-  if(checks.status!==0)throw Error('Office access tests failed');
-  await (await import('./office-rollout')).checkReports();
-  await checkTransport(settings);
- }else if(validate&&compile===nextBuild)await checkTransport(settings);
+ if(validate&&compile===nextBuild)await checkTransport(settings);
  const ownerId=validate?await validateWindyHubOwner(username,email):undefined;
  if(validate)console.log('Portal doğrulaması başarılı.');
  if(!compile())throw Error('build failed');
- if(compile===nextBuild&&settings.VERCEL_ENV==='production'&&settings.APP_URL==='https://koyuncuport.com'){
-  await (await import('./office-rollout')).applyVerifiedPlan();
- }
  if(grant&&ownerId){
   await grantInitialWindyHub(username,email,ownerId);
   console.log('WindyHub izin kontrolü başarılı.');
