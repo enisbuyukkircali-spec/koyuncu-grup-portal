@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Files, FileSpreadsheet, Search } from 'lucide-react';
 import type { OperationSummary, OperationRegister } from '@/lib/operation-procedure';
 import { contentDate } from '@/lib/content-shared';
+import { vehicleProcedureSlug } from '@/lib/vehicle-procedure';
 import s from './OperationList.module.css';
 
 type Props = {
@@ -21,6 +22,11 @@ const recordLink = (slug: string) => home + '/' + encodeURIComponent(slug);
 const registerLink = (value: string) => home + '?register=' + encodeURIComponent(value);
 const category = (item: OperationSummary) => item.cat || item.category_name || 'Genel';
 const isShort = (item: OperationSummary) => item.operation && item.ref === '02';
+const isProcedure = (item: OperationSummary) => item.operation || item.slug === vehicleProcedureSlug;
+function recordType(item: OperationSummary) {
+  if (isShort(item)) return 'Kısa taslak';
+  return isProcedure(item) ? 'Prosedür' : 'Duyuru';
+}
 
 function fold(text: string) {
   return text.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD')
@@ -45,24 +51,23 @@ function SearchBox({ value, onChange, placeholder, global = false }: {
     : field;
 }
 
-function RecordLink({ row, featured }: { row: OperationSummary; featured: boolean }) {
-  const date = <time dateTime={row.publish_at}>{contentDate(row.publish_at)}</time>;
-  const code = row.ref ? 'OP-P' + row.ref : 'Prosedür';
-  return <Link href={recordLink(row.slug)} prefetch={false} className={featured ? s.lead : s.entry}>
-    {featured
-      ? <div className={s.brand}>{row.cover && <img alt="" src={row.cover}/>}<span>{category(row)}</span></div>
-      : <div className={s.meta}>
-        <b>{category(row)}</b>
-        {row.operation && <span>{code}{isShort(row) && ' · Kısa taslak'}</span>}
-        {date}
-      </div>}
-    <div>
-      {featured && <div className={s.tags}><b>{code}</b>{date}</div>}
-      <h2>{row.title}</h2>
-      <p>{row.summary}</p>
-      {featured && <span className={s.link}>Duyuruyu oku <ArrowRight size={17} aria-hidden/></span>}
+function RecordLink({ row }: { row: OperationSummary }) {
+  const image = row.thumbnail || row.cover;
+  return <Link href={recordLink(row.slug)} prefetch={false} className={s.lead}>
+    <div className={s.brand}>
+      {image && <img alt="" src={image} className={!row.thumbnail && isProcedure(row) ? s.legacyCover : undefined}/>}
+      <span>{category(row)}</span>
     </div>
-    {!featured && <ArrowRight size={19} aria-hidden/>}
+    <div>
+      <div className={s.tags}>
+        <b>{recordType(row)}</b>
+        {row.ref && <span>OP-P{row.ref}</span>}
+        <time dateTime={row.publish_at}>{contentDate(row.publish_at)}</time>
+      </div>
+      <h2>{row.title}</h2>
+      {row.summary && <p>{row.summary}</p>}
+      <span className={s.link}>Duyuruyu oku <ArrowRight size={17} aria-hidden/></span>
+    </div>
   </Link>;
 }
 
@@ -72,9 +77,7 @@ function Announcements({ rows, query, page, total, register }: Props) {
   const tabs = Array.from(new Set(rows.map(category)));
   const showServerSearch = total > rows.length || page > 1 || !!query;
   const selected = rows.filter(row => (!choice || choice === category(row)) &&
-    (term === query || matches([row.title, row.summary, category(row), row.ref && 'OP-P' + row.ref, row.text,
-      isShort(row) ? 'Kısa taslak' : row.operation ? 'Prosedür' : ''], term)));
-  const featured = !choice && !term && page === 1 && selected.find(row => row.operation && !isShort(row));
+    (term === query || matches([row.title, row.summary, category(row), row.ref && 'OP-P' + row.ref, row.text, recordType(row)], term)));
   const pageLink = (n: number) => home + '?' + new URLSearchParams({page: String(n), q: query}).toString();
   return <>
     <div className={s.head}>
@@ -93,7 +96,7 @@ function Announcements({ rows, query, page, total, register }: Props) {
     </div>
     {query && <Link className={s.clear} href={home}>Tüm duyurulara dön</Link>}
     <div className={s.entries}>
-      {selected.map(row => <RecordLink key={row.id} row={row} featured={featured === row}/>)}
+      {selected.map(row => <RecordLink key={row.id} row={row}/>)}
     </div>
     {selected.length === 0 && <div className={s.empty} role="status">
       <p>{choice || term ? 'Aramanızla eşleşen duyuru bulunamadı.' : 'Görüntüleyebileceğiniz duyuru bulunmuyor.'}</p>

@@ -14,6 +14,7 @@ function DateLine({row}:{row:ContentRow}){
   </div>;
 }
 function Brand({row}:{row:ContentRow}){
+  if(row.thumbnail)return <div className={styles.logo}><img src={row.thumbnail} alt="Marka logosu" style={{height:'100%',objectFit:'contain'}}/></div>;
   return row.cover?<div className={styles.logo}><img alt="WindyCar Rental" src={row.cover}/></div>:null;
 }
 

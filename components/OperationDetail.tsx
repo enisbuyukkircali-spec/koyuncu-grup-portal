@@ -49,7 +49,9 @@ export function OperationDetail({row, doc, links, previous, next, hasReport}: Pr
     </div>
     <div className={styles.mast}>
       <h1>{row.title}</h1>
-      {row.cover && <img className={styles.logo} src={row.cover} alt="WindyCar Rental"/>}
+      {row.thumbnail
+        ? <img className={styles.logo} src={row.thumbnail} alt="Marka logosu" style={{objectFit:'contain'}}/>
+        : row.cover && <img className={styles.logo} src={row.cover} alt="WindyCar Rental"/>}
     </div>
     <div className={styles.meta}>
       <b>{draft ? 'Kısa taslak' : 'Prosedür'}</b>

@@ -40,20 +40,19 @@
 .form {display:flex;align-items:center;gap:13px;flex:none;margin:0 0 7px}
 .form .search {margin:0;min-width:0;width:195px}
 .form button {white-space:nowrap;font-size:15px;font-weight:560}
-.lead {display:grid;grid-template-columns:21% 1fr;gap:4%;padding:26px 0 29px;border-bottom:1px solid #aebbc4}
+.lead {display:grid;grid-template-columns:21% minmax(0,1fr);gap:4%;padding:26px 0 29px;border-bottom:1px solid #aebbc4}
 .brand {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:15px;border-right:1px solid #c7d2d9;padding-right:15px}
-.brand img {width:150px;max-width:100%;height:46px;object-fit:cover;object-position:center}
+.brand img {width:150px;max-width:100%;height:46px;object-fit:contain;object-position:left center}
+/* Earlier procedure covers have white padding above and below the wordmark. */
+.brand img.legacyCover {object-fit:cover;object-position:center}
 .brand span {font-size:17px;color:var(--muted);line-height:1.22}
-.tags {display:flex;gap:12px;align-items:center;color:var(--muted);font-size:14px}
-.tags b,.meta b {color:var(--warm);font-weight:610}
+.tags {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--muted);font-size:14px}
+.tags time,.tags span {font-variant-numeric:tabular-nums;white-space:nowrap}
+.tags b {color:var(--warm);font-weight:610}
 .surface .entries .lead h2 {font-size:clamp(24px,2.1vw,32px);margin:7px 0 8px;line-height:1.16;letter-spacing:-.024em}
 .entries p {line-height:1.44;max-width:85ch}
+.lead:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 .lead .link {margin-top:14px}
-.entry {display:grid;align-items:center;grid-template-columns:17% 1fr 28px;column-gap:2.8%;padding:19px 0;border-bottom:1px solid var(--rule)}
-.meta {display:grid;gap:2px;color:var(--muted);font-size:15px;line-height:1.34}
-.meta time,.meta span {font-size:14px;font-variant-numeric:tabular-nums}
-.surface .entries .entry h2 {font-size:22px;margin:0 0 5px;line-height:1.16;letter-spacing:-.024em}
-.entry>svg {margin-left:auto;color:var(--accent)}
 .pager {display:flex;gap:20px;color:var(--muted);padding:17px 0 24px;font-size:14px}
 .empty {padding:35px 0;display:grid;gap:14px;justify-items:start}
 .catalog details {border-bottom:1px solid var(--rule)}
@@ -75,7 +74,6 @@
   .search,.form .search {width:100%;margin-bottom:0}
   .form .search {flex:1}
   .tabs {gap:0 20px}
-  .entry {grid-template-columns:19% 1fr 20px}
 }
 @media(max-width:720px) {
   .head {display:block;margin-bottom:16px}
@@ -83,17 +81,11 @@
   .surface .head h1 {font-size:29px;text-wrap:pretty}
   .tabs {gap:0 16px}
   .surface .tabs :is(a,button) {min-height:39px;font-size:14.5px}
-  .lead {grid-template-columns:1fr;gap:12px;padding:18px 0}
+  .lead {grid-template-columns:minmax(0,1fr);gap:12px;padding:18px 0}
   .brand {flex-direction:row;align-items:center;justify-content:flex-start;border:0;gap:14px}
-  .brand img {width:98px;height:30px}
-  .brand span {font-size:14px}
+  .brand img {width:98px;height:30px;flex:none}
+  .brand span {font-size:14px;min-width:0}
   .brand img+span {padding-left:14px;border-left:1px solid var(--rule)}
-  .entry {grid-template-columns:1fr 17px;gap:7px 8px;padding:17px 0}
-  .meta {display:flex;flex-wrap:wrap;gap:4px 12px;grid-column:1/-1;font-size:14px}
-  .meta time {margin-left:auto}
-  .surface .entries .entry h2 {font-size:21px}
-  .entry p {font-size:15.5px}
-  .entry>svg {width:17px}
   .catalog summary {grid-template-columns:1fr 22px;gap:5px}
   .catalog summary svg {grid-row:2;grid-column:2}
   .catalog summary strong {grid-column:1}
@@ -102,5 +94,5 @@
 }
 @media print {
   .filters,.empty,.pager,.back {display:none}
-  .entry,.lead,.catalog details {break-inside:avoid}
+  .lead,.catalog details {break-inside:avoid}
 }

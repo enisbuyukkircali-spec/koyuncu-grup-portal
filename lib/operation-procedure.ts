@@ -4,7 +4,7 @@ type Pair = [string,string];
 type Entry = {code:string;name:string;department:string;freq:string;owner:string;content:string;share:string};
 export type OperationRegister = Record<string,{p:Entry;r:Entry}>;
 export type OperationSummary = Pick<ContentRow,'id'|'slug'|'title'|'summary'|'category_name'|'publish_at'> & {
-  cover?:string|null; cat?:string; ref?:string; text?:string; operation?:boolean;
+  cover?:string|null; thumbnail?:string|null; cat?:string; ref?:string; text?:string; operation?:boolean;
 };
 export type OperationDoc = {
   cat:string; category?:string; ref:string; rev:boolean; icons:string[];

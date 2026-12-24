@@ -25,11 +25,12 @@ function Published({row}: {row: ContentRow}) {
 
 function DesktopNotices({rows}: {rows: ContentRow[]}) {
   const [first, ...more] = rows;
-  const image = first.cover || first.thumbnail;
+  const image = first.thumbnail || first.cover;
   return <div className={styles.desktop}>
     <div className={styles.byline}>
       <div>
-        {image && <img src={image} alt={windyCar(first) ? 'WindyCar Rental' : ''} width={88} height={26}/>}
+        {image && <img src={image} alt={first.thumbnail ? 'Marka logosu' : windyCar(first) ? 'WindyCar Rental' : ''}
+          width={88} height={26} style={first.thumbnail ? {objectFit:'contain',objectPosition:'left center'} : undefined}/>}
         <span>{category(first)}</span>
       </div>
       <Published row={first}/>
@@ -55,7 +56,9 @@ function MobileNotices({rows}: {rows: ContentRow[]}) {
   return <div className={styles.mobile}>
     <div aria-live="polite" aria-atomic="true">
       <div className={styles.meta}>
-        {windyCar(current) && <><b>WindyCar</b> · </>}
+        {current.thumbnail
+          ? <><img src={current.thumbnail} alt="Marka logosu" width={76} height={22} style={{objectFit:'contain',verticalAlign:'middle'}}/> · </>
+          : windyCar(current) && <><b>WindyCar</b> · </>}
         {category(current)} · <Published row={current}/>
       </div>
       <Link className={styles.lead} href={href(current)}>
