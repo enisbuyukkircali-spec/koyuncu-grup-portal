@@ -66,3 +66,21 @@ test('only exact listed and verified assets are available, with no static bypass
  assert.equal((await serveWindyHub(allowed,[],undefined)).status,503);
  assert.equal((await serveWindyHub(allowed,[],'public')).status,503);
 });
+
+
+test('report shell keeps allowed portal links in sidebar order and encodes the signed-in display name',async t=>{
+ const dir=await fixture();
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const actor={...allowed,permissions:[...allowed.permissions,'calendar.view_own','portal.communications.view'],
+   first_name:'Özge"><b>',last_name:'Örnek'};
+ const response=await serveWindyHub(actor,[],dir);
+ assert.equal(response.status,200);
+ const html=await response.text();
+ const meta=(key:string)=>decodeURIComponent(html.match(new RegExp('<meta name="'+key+'" content="([^"]*)">'))![1]);
+ assert.equal(meta('kp-actor'),'Özge"><b> Örnek');
+ assert.ok(!html.includes(actor.first_name)&&!html.includes(actor.email));
+ assert.deepEqual(JSON.parse(meta('kp-portal-links')),[
+   {name:'Haberler',href:'/news'}, {name:'WindyHub',href:'/windyhub'}, {name:'Ajandam',href:'/calendar'}
+ ]);
+ assert.ok(!html.includes('/admin'));
+});

@@ -13,3 +13,10 @@ export const portalMenu = [
   {name:'Kurumsal İletişim', id:'corporate_communications.view'},
   {name:'Ayarlar', id:'admin.view'},
 ] as const;
+
+// Shared by the React sidebar and the authenticated report shell.
+export const portalMenuPaths:Record<(typeof portalMenu)[number]['name'],string>={
+  'Duyurular':'/announcements', 'Haberler':'/news', 'Zimmetlerim':'/my-assets',
+  'Koyuncu Akademi':'/academy', 'Anketler':'/surveys', 'WindyHub':'/windyhub',
+  'Ajandam':'/calendar', 'Kurumsal İletişim':'/corporate-communications', 'Ayarlar':'/admin',
+};

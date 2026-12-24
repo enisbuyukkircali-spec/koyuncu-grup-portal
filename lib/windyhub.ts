@@ -3,7 +3,8 @@ import {readFile, realpath} from 'node:fs/promises';
 import {isAbsolute, resolve, sep} from 'node:path';
 import {promisify} from 'node:util';
 import {gunzip} from 'node:zlib';
-import {canViewWindyHub, type Identity} from './permissions';
+import {can, canViewWindyHub, type Identity} from './permissions';
+import {portalMenu, portalMenuPaths} from './portal-menu';
 
 const unzip = promisify(gunzip);
 const mime: Record<string,string> = {
@@ -145,7 +146,11 @@ async function readVerified(source:Source, name:string, entry:FileEntry, revisio
 function renderShell(html:string, manifest:Manifest, actor:Identity) {
   const label=actor.username.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   if(!html.includes('src="./pwa.mjs"')||!html.includes('id="accountLogout"')||!html.includes('<head>'))throw Error('Unrecognized shell');
-  const updated=html.replace('<head>','<head><base href="/windyhub/"><meta name="windyhub-revision" content="'+manifest.revision+'"><meta name="windyhub-subject" content="'+encodeURIComponent(actor.id)+'">')
+  const links=portalMenu.filter(({id})=>can(actor,id)).map(({name})=>({name,href:portalMenuPaths[name]}));
+  const displayName=[actor.first_name,actor.last_name].filter(Boolean).join(' ').trim();
+  const navigation='<meta name="kp-portal-links" content="'+encodeURIComponent(JSON.stringify(links))+'">'+
+    '<meta name="kp-actor" content="'+encodeURIComponent(displayName)+'">';
+  const updated=html.replace('<head>','<head><base href="/windyhub/"><meta name="windyhub-revision" content="'+manifest.revision+'"><meta name="windyhub-subject" content="'+encodeURIComponent(actor.id)+'">'+navigation)
     .replace(/<link rel="manifest"[^>]*>/g,'')
     .replaceAll('href="/assets/','href="/windyhub/assets/')
     .replace('src="./pwa.mjs"','src="/windyhub-session.js"')

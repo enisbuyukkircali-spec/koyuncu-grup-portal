@@ -133,3 +133,34 @@
   .portal-header .market-strip b {font-size:11px}
   .portal.bulletin .portal-header .market-strip {gap:4px}
 }
+
+/* Keep all entries reachable in short windows with WindyHub expanded. */
+.sidebar nav:has(.hub-menu) {
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:#466277 transparent;
+}
+.sidebar .hub-menu .nav-item[aria-expanded="true"] {background:#112d46;color:#fff;font-weight:610}
+.sidebar .hub-menu .nav-item svg:last-child {margin-left:auto;width:15px;height:15px}
+.sidebar .hub-menu [aria-expanded="true"] svg:last-child {transform:rotate(180deg)}
+.sidebar #windyhub-reports {margin:4px 0 6px 18px;border-left:1px solid #35495e}
+.sidebar #windyhub-reports a {
+  display:block;margin-left:-1px;border-left:2px solid transparent;
+  padding:8px 2px 8px 17px;text-decoration:none;
+  color:#cad7e4;font:440 14.5px/1.2 "Source Sans",Arial,sans-serif;
+}
+.sidebar #windyhub-reports a:is(:hover,:focus-visible) {
+  border-color:#edc095;color:#ffdfba;background:#0b233a;
+}
+@media(min-width:1024px) and (max-width:1399px) {
+  .sidebar #windyhub-reports {margin-left:14px}
+  .sidebar #windyhub-reports a {font-size:14px;padding-left:12px}
+}
+@media(min-width:1024px) and (max-height:810px) {
+  .portal.bulletin .sidebar nav:has(.hub-menu [aria-expanded="true"]) .nav-item {
+    padding-block:7px;height:auto;
+  }
+  .sidebar #windyhub-reports a {padding-block:6px}
+}
+@media(max-width:1023px) {
+  .sidebar #windyhub-reports a {font-size:16px;padding:12px 6px 12px 19px;min-height:44px}
+}
