@@ -1,4 +1,5 @@
 'use client';
+import './bulletin.css';
 import Directory from './Directory';
 import PortalSidebar from './PortalSidebar';
 import GlobalSearch from './GlobalSearch';
@@ -25,16 +26,18 @@ export default function Dashboard({actor,assets,content,counts={requests:0,appro
  const liveData=useDashboardData(actor.id);
  const router=useRouter();
  const home=content.homepage;
+ const greeting=home.hero_title.replaceAll('{ad}',actor.first_name);
+ const wave=greeting.match(/\s*👋\uFE0F?\s*$/u);
  const [sidebar,setSidebar]=useState(false);
  const summary=[
    {label:'Taleplerim',count:counts.requests,subtitle:'Açık Talep',Icon:Files,color:'blue',href:'/requests'},
    {label:'Zimmetlerim',count:assets.total,subtitle:'Aktif Zimmet',Icon:Laptop,color:'blue',href:'/my-assets'},
    {label:'Yaklaşan Etkinlikler',count:content.upcomingEventCount??content.events.length,subtitle:'Yaklaşan',Icon:CalendarDays,color:'orange',href:'/events'},
  ];
- return <div id="top" className="portal">
+ return <div id="top" className="portal bulletin">
  <PortalSidebar actor={actor} open={sidebar} onClose={()=>setSidebar(false)}/>
  <div className="workspace"><header className="header"><button className="hamburger" onClick={()=>setSidebar(true)} aria-label="Menüyü aç" aria-expanded={sidebar} aria-controls="portal-sidebar"><Menu/></button><GlobalSearch/><MarketStrip data={liveData}/><div className="header-right">{can(actor,'notifications.view_own')&&<NotificationBell initialUnread={engagement.unread}/>}<ProfileMenu actor={actor} portalStyle/><LiveClock/></div></header>
- <main className="dashboard"><div className="main-column"><section className="hero" aria-labelledby="welcome">{home.hero_active&&<Photo src={home.hero_image||'/images/hero/building.webp'} alt="Koyuncu Grup merkez binası" priority/>}<div className="hero-shade"/>{home.hero_active&&<div className="welcome"><b>{contentDate(new Date().toISOString())}</b><h1 id="welcome">{home.hero_title.replaceAll('{ad}',actor.first_name)}</h1><p>{home.hero_subtitle}</p></div>}<WeatherCard data={liveData}/></section>
+ <main className="dashboard"><div className="main-column"><section className="hero" aria-labelledby="welcome">{home.hero_active&&<Photo src={home.hero_image||'/images/hero/building.webp'} alt="Koyuncu Grup merkez binası" priority/>}<div className="hero-shade"/>{home.hero_active&&<div className="welcome"><b>{contentDate(new Date().toISOString())}</b><h1 id="welcome">{wave ? <>{greeting.slice(0,wave.index)}<span className="welcome-wave">{wave[0]}</span></> : greeting}</h1><p>{home.hero_subtitle}</p></div>}<WeatherCard data={liveData}/></section>
  <section className="summary" aria-label="Özet bilgiler">
    {summary.map(({label,count,subtitle,Icon,color,href})=>
      <button className="summary-card" key={label} onClick={()=>router.push(href)}>
