@@ -12,7 +12,8 @@ import {EngagementSummary,emptyEngagement} from '@/lib/engagement-shared';
 import {useState} from 'react';
 import {MarketStrip,WeatherCard,useDashboardData} from './DashboardLiveData';
 import {useRouter} from 'next/navigation';
-import {AnnouncementBlock,EventBlock,NewsBlock} from './DashboardContentBlocks';
+import {EventBlock,NewsBlock} from './DashboardContentBlocks';
+import HomeAnnouncements from './HomeAnnouncements';
 import {DashboardContent,contentDate,homepageDefaults} from '@/lib/content-shared';
 import AssetCards from './AssetCards';
 import type {AssetSummary} from '@/lib/inventory-shared';
@@ -66,7 +67,7 @@ export default function Dashboard({actor,assets,content,counts={requests:0,appro
  </section>
  <div className="middle-grid">{can(actor,'portal.assets.view')&&<section className="panel assets" id="zimmet"><SectionTitle title="Zimmetlerim" onClick={()=>router.push('/my-assets')}/><AssetCards rows={assets.rows}/></section>}
  {can(actor,'calendar.view_own')&&agendaData&&<Agenda initial={agendaData} compact/>}
- {can(actor,'portal.announcements.view')&&<AnnouncementBlock rows={content.announcements} title={home.announcements_title}/>}
+ {can(actor,'portal.announcements.view')&&<HomeAnnouncements rows={content.announcements} title={home.announcements_title}/>}
  {can(actor,'portal.events.view')&&<EventBlock rows={content.events} title={home.events_title}/>}</div>
  {can(actor,'portal.directory.view')&&can(actor,'directory.view')&&<Directory compact/>}</div>
  <aside className="right-column"><section className="office-banner">{home.corporate_active&&<><Photo src={home.corporate_image||'/images/hero/lounge.webp'} alt="Koyuncu Grup kurumsal görseli" priority/><div className="office-shade"/><blockquote style={{whiteSpace:'pre-line'}}>{home.corporate_quote}<cite>{home.corporate_caption}</cite></blockquote></>}</section>
