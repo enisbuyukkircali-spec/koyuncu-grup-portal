@@ -1,0 +1,88 @@
+/* Burgundy days keep the existing navy selected date and personal meeting counts. */
+.bulletin .calendar-page, .bulletin .panel.agenda {--holiday:#963d33;--holiday-paper:#fbf0ed}
+.bulletin .agenda-grid .calendar-days button[data-holiday],
+.bulletin .phone-week .week-days button[data-holiday] {
+  position:relative;
+  font-weight:620;
+}
+.bulletin .agenda-grid .calendar-days button[data-holiday][aria-pressed=false],
+.bulletin .phone-week .week-days button[data-holiday][aria-pressed=false] {
+  background:var(--holiday-paper);
+  color:var(--holiday);
+}
+.bulletin .agenda-grid .calendar-days button[data-holiday]:hover:not(.selected) {
+  background:#f6ded8;
+}
+.bulletin :is(.calendar-days,.week-days) [data-holiday]::after,
+.bulletin .holiday-key span::before {
+  content:"";
+  display:inline-block;
+  height:7px;
+  width:7px;
+  box-sizing:border-box;
+  border:1px solid currentColor;
+  border-radius:50%;
+  background:currentColor;
+}
+.bulletin :is(.calendar-days,.week-days) [data-holiday]::after {
+  position:absolute;
+  right:5px;top:5px;
+}
+.bulletin :is(.calendar-days,.week-days) [data-holiday=half]::after,
+.bulletin .holiday-key [data-mark=half]::before {
+  background:linear-gradient(90deg, transparent 50%, currentColor 50%);
+}
+.bulletin .agenda .calendar-days [data-holiday]::after {
+  height:5px;width:5px;right:1px;top:1px;
+}
+.bulletin .holiday-key {
+  display:flex;gap:18px;flex-wrap:wrap;
+  border-top:1px solid var(--line);
+  margin-top:10px;padding:13px 0 4px;
+  color:var(--muted);font-size:14px;
+}
+.bulletin .holiday-key span {display:inline-flex;align-items:center;gap:7px}
+.bulletin .holiday-key span::before {color:var(--holiday);height:9px;width:9px}
+.bulletin .meetings .holiday-entry {
+  display:grid;gap:5px;
+  padding:12px 15px;
+  border-left:3px solid var(--holiday);
+  background:var(--holiday-paper);
+  margin-bottom:12px;
+  color:var(--holiday);font:540 14px/1.35 var(--body);
+  overflow-wrap:anywhere;
+}
+.bulletin .holiday-entry strong {font:560 19px/1.26 var(--type);letter-spacing:-.35px;color:var(--ink)}
+.bulletin .holiday-entry span {font-weight:450;color:var(--text-secondary)}
+.bulletin .holiday-links {padding-top:14px;margin-top:14px;border-top:1px solid var(--line)}
+.bulletin .holiday-caption {font:550 19px/1.25 var(--type);letter-spacing:-.3px;color:var(--ink);margin-bottom:5px}
+.bulletin .meetings .holiday-links button {
+  width:100%;display:grid;align-items:baseline;gap:10px;
+  grid-template-columns:100px minmax(0,1fr) 14px;text-align:left;
+  font:400 15px/1.35 var(--body);
+  color:var(--ink);background:transparent;padding:11px 0;
+}
+.bulletin .holiday-links button+button {border-top:1px solid var(--line)}
+.bulletin .holiday-links time {color:var(--holiday);font-size:14px;font-weight:550}
+.bulletin .holiday-links button strong {display:block;font-weight:550}
+.bulletin .holiday-links button small {display:block;margin-top:3px;color:var(--muted);font-size:13px}
+.bulletin .holiday-links button svg {align-self:center}
+.bulletin .holiday-links button:hover strong {text-decoration:underline;text-underline-offset:3px}
+.bulletin .holiday-links button:focus-visible {outline-offset:-2px}
+.bulletin .agenda .holiday-entry {padding:8px 10px;margin-bottom:2px;gap:3px}
+.bulletin .agenda .holiday-entry strong {font-size:16px}
+.bulletin .agenda .holiday-links {margin-top:8px;padding-top:8px}
+.bulletin .agenda .holiday-caption {font:500 13px/1.3 var(--body);color:var(--muted);margin:0;letter-spacing:0}
+.bulletin .agenda .holiday-links button {grid-template-columns:auto minmax(0,1fr) 14px;gap:8px;font-size:14px;padding:3px 0}
+.bulletin .agenda .holiday-links time {font-size:13px}
+.bulletin .meetings .agenda-loading {font-size:14px;color:var(--muted)}
+@media(max-width:1023px) {
+  .bulletin .calendar-page .holiday-key {margin-top:4px;padding-block:12px}
+  .bulletin .calendar-page .agenda-grid .meetings {max-height:none;overflow:visible}
+  .bulletin .agenda .holiday-links button {min-height:36px;align-items:center}
+  .bulletin .agenda .holiday-entry {margin-bottom:8px}
+}
+@media(max-width:430px) {
+  .bulletin .calendar-page .holiday-links button {grid-template-columns:90px minmax(0,1fr) 14px}
+  .bulletin .calendar-page .calendar-days [data-holiday]::after {top:3px;right:3px;height:6px;width:6px}
+}
