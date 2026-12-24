@@ -33,7 +33,7 @@ export function MarketStrip({data}:{data:DashboardViewData}){
  return <div className="market-strip" aria-label="Piyasa bilgileri">{(['USD','EUR','GBP'] as const).map(code=><div key={code} title={tooltip} tabIndex={0}><span>{code}</span><b>{data.fx?money.format(data.fx.rates[code])+' ₺':'--'}</b></div>)}<div title={data.brent?`Kaynak: U.S. EIA · Brent petrol, USD/varil · Günlük veri, anlık değil · Fiyat tarihi: ${data.brent.asOf}${data.brentStale?' · Son başarılı veri':''}`:data.loading?'Piyasa verileri yükleniyor…':'Petrol verisi şu anda alınamadı'} tabIndex={0}><span>Petrol <small>günlük</small></span><b>{data.brent?money.format(data.brent.value)+' $':'--'}</b></div></div>;
 }
 const icons={clear:Sun,'partly-cloudy':CloudSun,overcast:Cloud,fog:CloudFog,drizzle:CloudDrizzle,rain:CloudRain,'heavy-rain':CloudRainWind,snow:CloudSnow,storm:CloudLightning,unknown:Cloud};
-export function WeatherCard({data}:{data:DashboardViewData}){
+export function WeatherCard({data,plaza=false}:{data:DashboardViewData;plaza?:boolean}){
  const [expanded,setExpanded]=useState(false);
  const [index,setIndex]=useState(0);const touch=useRef<{x:number;y:number}|null>(null);const weather=data.weather;
  const today=weather?localDate(new Date(),weather.timezone):'';
@@ -48,9 +48,18 @@ export function WeatherCard({data}:{data:DashboardViewData}){
  const tooltip=`${weather.resolution} · MET Norway · Güncelleme: ${new Date(weather.updatedAt).toLocaleString('tr-TR',{timeZone:weather.timezone})} · Sıcaklıklar model tahmini; min/max mevcut tahmin örneklerinden. ${weather.stale?'Son başarılı veri.':''}`;
  return <section className={`weather live-weather weather-${day.group}`} aria-label="7 günlük hava tahmini" aria-roledescription="karusel" title={tooltip} onTouchStart={event=>{touch.current={x:event.touches[0].clientX,y:event.touches[0].clientY};}} onTouchEnd={event=>{if(touch.current){move(swipeDelta(touch.current.x,touch.current.y,event.changedTouches[0].clientX,event.changedTouches[0].clientY));touch.current=null;}}} onTouchCancel={()=>{touch.current=null;}}>
   <button type="button" className="phone-forecast" aria-expanded={expanded}
-    onClick={()=>{setExpanded(!expanded);setIndex(0);}} aria-label={weather.location+' hava tahmini, '+(currentTemp===null?'':Math.round(currentTemp)+'°')}>
-    <TodayIcon size={17} aria-hidden/><span>{weather.location} {currentTemp===null?'–':Math.round(currentTemp)}°</span>
-    <ChevronRight size={12} aria-hidden/>
+    onClick={()=>{setExpanded(!expanded);setIndex(0);}}
+    aria-label={weather.location+' hava tahmini, '+(currentTemp===null?'':Math.round(currentTemp)+'°')+
+      (plaza?', '+days[0].label+', en yüksek '+Math.round(days[0].max)+'°, en düşük '+Math.round(days[0].min)+'°':'')}>
+    {plaza ? <>
+      <span><MapPin size={14} aria-hidden/>{weather.location}</span>
+      <span className="plaza-temp"><TodayIcon size={19} aria-hidden/>{currentTemp===null?'–':Math.round(currentTemp)}°</span>
+      <span>{days[0].label}</span>
+      <span className="plaza-range">↑ {Math.round(days[0].max)}° / ↓ {Math.round(days[0].min)}°</span>
+    </> : <>
+      <TodayIcon size={17} aria-hidden/><span>{weather.location} {currentTemp===null?'–':Math.round(currentTemp)}°</span>
+      <ChevronRight size={12} aria-hidden/>
+    </>}
   </button>
   <div className="weather-location"><MapPin size={11}/>{weather.resolution.includes('yaklaşık il')?<a href="https://github.com/open-admin-data/turkey-administrative-divisions" target="_blank" rel="noreferrer" title={`${weather.resolution} · Konum: Open Admin Data, CC BY 4.0 (ad/koordinat özeti)`}>{weather.location}</a>:<span>{weather.location}</span>}</div>
   <div className="weather-nav"><button onClick={()=>move(-1)} disabled={selected===0} aria-label="Önceki hava tahmini"><ChevronLeft size={14}/></button><time dateTime={day.date}>{label}</time><button onClick={()=>move(1)} disabled={selected===days.length-1} aria-label="Sonraki hava tahmini"><ChevronRight size={14}/></button></div>
