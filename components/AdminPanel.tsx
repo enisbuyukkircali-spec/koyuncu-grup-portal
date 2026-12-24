@@ -5,12 +5,25 @@ import {RotateCcw,Trash2} from 'lucide-react';
 import UserDeletion,{type UserChange} from './UserDeletion';
 import Link from 'next/link';
 import Image from 'next/image';
-import {Identity,can,canAction,initialRoles,WINDYHUB_VIEW} from '@/lib/permissions';
+import {Identity,can,canAction,initialRoles,WINDYHUB_OFFICE,WINDYHUB_VIEW} from '@/lib/permissions';
+import {mappedOffice} from '@/lib/windyhub-offices';
 import {editorLabel,managementChoices,otherContentChoices,portalChoicesFor,retainedOverrides,type PermissionChoice} from '@/lib/permission-editor';
 import ProfileMenu from './ProfileMenu';
 import InventoryNav from './InventoryNav';
 import ContentNav from './ContentNav';
 type Row=Record<string,any>;
+const accessLabels={none:'Erişim yok',office:'Bağlı olduğu ofis yetkisi',full:'Tam yetki'};
+function reportAccess(overrides:Record<string,boolean>):keyof typeof accessLabels{
+ if(overrides[WINDYHUB_OFFICE]===true&&overrides[WINDYHUB_VIEW]===true)return 'none';
+ if(overrides[WINDYHUB_OFFICE]===true)return 'office';
+ return overrides[WINDYHUB_VIEW]===true?'full':'none';
+}
+function activeOffice(user:Row,options:Row):string|null{
+ const company=options.companies?.find((c:Row)=>c.id===user.company_id&&c.active===true&&!c.archived_at);
+ if(!company)return null;
+ const location=options.locations?.find((l:Row)=>l.id===user.location_id&&l.company_id===company.id&&l.active===true&&!l.archived_at);
+ return location&&mappedOffice(company.name,location.name)?location.name:null;
+}
 const sectionNames:Record<string,string>={overview:'Yönetim Özeti',users:'Kullanıcılar',companies:'Şirketler',locations:'Lokasyonlar',departments:'Departmanlar',units:'Birimler','job-titles':'Ünvanlar',roles:'Roller & Yetkiler',settings:'Sistem Ayarları'};
 const permissionResource=(s:string)=>s==='job-titles'?'jobtitles':s;
 const statusLabels:Record<string,string>={ACTIVE:'Aktif',INACTIVE:'Pasif',ON_LEAVE:'İzinli',LEFT:'Ayrıldı'};
@@ -85,21 +98,57 @@ export default function AdminPanel({actor,section,path,initialData}:{actor:Ident
  const filtered=(key:string)=>((options[key]??[]) as Row[]).filter(r=>(!r.company_id||r.company_id===form.company_id)&&(!r.department_id||r.department_id===form.department_id));
  const upload=(key:string,label:string)=> <Field label={label}><input aria-label={label} type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>200000){setError('PNG/JPEG/WebP formatında en fazla 200 KB görsel seçin.');return;}const reader=new FileReader();reader.onload=()=>set(key,reader.result);reader.readAsDataURL(file);}}/>{form[key]&&<div className="a-photo-preview"><img src={form[key]} alt={label}/><button type="button" className="a-link" onClick={()=>set(key,null)}>Kaldır</button></div>}<small>PNG, JPEG veya WebP · En fazla 200 KB</small></Field>;
  const independentOverrides=retainedOverrides(form.overrides??{});
- const shownOverrides=(data.overrides??[]).filter((p:Row)=>editorLabel(p.permission_id));
- const hiddenCount=(data.overrides?.length??0)-shownOverrides.length;
+ const otherOverrides=(data.overrides??[]).filter((p:Row)=>p.permission_id!==WINDYHUB_VIEW&&p.permission_id!==WINDYHUB_OFFICE);
+ const shownOverrides=otherOverrides.filter((p:Row)=>editorLabel(p.permission_id));
+ const hiddenCount=otherOverrides.length-shownOverrides.length;
+ const office=activeOffice(userForm?form:data.user??{},options);
+ function reportDetail(){
+   if(!portalChoicesFor(actor,true).some(p=>p.id===WINDYHUB_VIEW))return null;
+   const mode=reportAccess(Object.fromEntries((data.overrides??[]).map((p:Row)=>[p.permission_id,p.allowed])));
+   return <div><dt>WindyHub Erişimi</dt><dd>{accessLabels[mode]}
+     {mode==='office'&&<><br/>{optionsLoading?'Ofis yükleniyor…':office?office+' · Gidişat Tablosu ve NPS Skoru':'Bağlı aktif ofis bulunamadığı için erişim kapalı.'}</>}
+   </dd></div>;
+ }
+ function reportSelector(selected:Record<string,boolean>,disabled:boolean){
+   const own=userId===actor.id;
+   const locked=own||disabled||busy||optionsLoading;
+   function changeMode(value:string){
+     if(locked||(value==='office'&&!office))return;
+     const overrides={...selected};
+     delete overrides[WINDYHUB_VIEW];
+     delete overrides[WINDYHUB_OFFICE];
+     if(value==='full')overrides[WINDYHUB_VIEW]=true;
+     if(value==='office')overrides[WINDYHUB_OFFICE]=true;
+     set('overrides',overrides);
+   }
+   return <div key={WINDYHUB_VIEW} className="a-field" style={{marginBottom:16,lineHeight:1.5}}>
+     <label htmlFor="windyhub-access"><strong>WindyHub Erişimi</strong></label>
+     <select id="windyhub-access" disabled={locked} value={reportAccess(selected)} aria-describedby="windyhub-scope"
+       onChange={e=>changeMode(e.target.value)}>
+       <option value="none">{accessLabels.none}</option>
+       <option value="office" disabled={!office}>{accessLabels.office}</option>
+       <option value="full">{accessLabels.full}</option>
+     </select>
+     <div id="windyhub-scope" aria-live="polite">
+       {reportAccess(selected)==='full'?'Tam yetki tüm ofisleri ve tüm raporları açar.':
+         office?<><strong>{office}</strong><br/>Ofis yetkisi yalnızca bu ofisin Gidişat Tablosu ve NPS Skoru raporlarını açar.</>:
+         'Ofis yetkisi için Organizasyon bölümünden aktif bir WindyCar ofisi seçin.'}
+     </div>
+     <small>{own?'Kendi erişiminiz değiştirilemez.':'Yetki değişikliği kullanıcının açık oturumlarını kapatır.'}</small>
+   </div>;
+ }
  const roleDefaults=(roles:string[])=>{const found=(options.rolePermissions??[]) as Row[];return new Set(found.length?found.filter(p=>roles.includes(p.role_id)).map(p=>p.permission_id):roles.flatMap(r=>initialRoles[r]?.permissions??[]));};
  function permissionGrid(selected:Record<string,boolean>,defaults:Set<string>,change:(key:string,value:boolean)=>void,disabled=false){
    function checkbox({id,name}:PermissionChoice){
-     const report=id===WINDYHUB_VIEW;
-     const locked=report?userId===actor.id:disabled||!can(actor,id);
+     if(id===WINDYHUB_VIEW)return reportSelector(selected,disabled);
+     const locked=disabled||!can(actor,id);
      return <label key={id} className="permission-check">
        <input type="checkbox" disabled={locked}
-         checked={report?selected[id]===true:(selected[id]??defaults.has(id))}
+         checked={selected[id]??defaults.has(id)}
          onChange={e=>change(id,e.target.checked)}/>
        <span>{name}
          {id==='admin.view'&&<small>Yönetim paneline erişim</small>}
-         {report?<small>{locked?'Kendi erişiminiz değiştirilemez.':'Kişiye özel. Değişiklik açık oturumları kapatır.'}</small>:
-           Object.hasOwn(selected,id)&&<small>Özel izin</small>}
+         {Object.hasOwn(selected,id)&&<small>Özel izin</small>}
        </span>
      </label>;
    }
@@ -151,7 +200,7 @@ export default function AdminPanel({actor,section,path,initialData}:{actor:Ident
    <button className="a-button" disabled={filters.page<=1} onClick={()=>setFilters({...filters,page:filters.page-1})}>Önceki</button>
    <button className="a-button" disabled={filters.page*(data.size||20)>=(data.total??0)} onClick={()=>setFilters({...filters,page:filters.page+1})}>Sonraki</button>
  </div></>}
- {section==='users'&&userId&&!isEdit&&data.user&&<><section className="a-card"><div className="user-detail-heading">{data.user.photo?<img src={data.user.photo} alt="Profil"/>:<span className="avatar-initials">{data.user.first_name[0]}{data.user.last_name[0]}</span>}<div><h2>{data.user.first_name} {data.user.last_name}</h2><p>{data.user.email}</p><span className={'a-status '+data.user.status}>{statusLabels[data.user.status]}</span></div></div><div className="a-actions">{permit('edit')&&<Link className="a-primary" href={'/admin/users/'+userId+'/edit'}>Düzenle</Link>}{permit('disable')&&userId!==actor.id&&<button disabled={busy} className="a-button" onClick={()=>void action(()=>api('users/'+userId+'/status','POST',{status:data.user.status==='ACTIVE'?'INACTIVE':'ACTIVE'}),()=>void load())}>{data.user.status==='ACTIVE'?'Pasife Al':'Aktifleştir'}</button>}{permit('reset_password')&&<button className="a-button" disabled={busy} onClick={()=>{setEditor({reset:true,password:''});}}>Şifreyi Sıfırla</button>}{can(actor,'permissions.manage')&&permit('edit')&&<Link className="a-button" href={'/admin/users/'+userId+'/edit#yetkiler'}>Yetkileri Düzenle</Link>}{accountAction(data.user)}</div><dl className="detail-grid">{[['personnel_no','Personel No'],['username','Kullanıcı Adı'],['phone','Telefon'],['extension','Dahili'],['start_date','İşe Giriş Tarihi'],['last_login','Son Giriş'],['created_at','Hesap Oluşturma Tarihi']].map(([k,label])=><div key={k}><dt>{label}</dt><dd>{format(data.user[k])}</dd></div>)}{[['company_id','Şirket','companies'],['location_id','Lokasyon','locations'],['department_id','Departman','departments'],['unit_id','Birim','units'],['job_title_id','Ünvan','job-titles'],['manager_user_id','Bağlı Yönetici','managers'],['employee_type_id','Çalışan Tipi','employeeTypes']].map(([k,label,group])=><div key={k}><dt>{label}</dt><dd>{options[group]?.find((r:Row)=>r.id===data.user[k])?.name??'—'}</dd></div>)}<div><dt>Rol</dt><dd>{data.roles?.join(', ')}</dd></div><div><dt>Şifre değişikliği</dt><dd>{data.user.must_change_password?'Zorunlu':'Tamamlandı'}</dd></div></dl><h3>Özel Yetkiler</h3>{shownOverrides.length>0&&<ul className="override-list">{shownOverrides.map((p:Row)=><li key={p.permission_id}>{editorLabel(p.permission_id)} · {p.allowed?'İzin verildi':'Engellendi'}</li>)}</ul>}
+ {section==='users'&&userId&&!isEdit&&data.user&&<><section className="a-card"><div className="user-detail-heading">{data.user.photo?<img src={data.user.photo} alt="Profil"/>:<span className="avatar-initials">{data.user.first_name[0]}{data.user.last_name[0]}</span>}<div><h2>{data.user.first_name} {data.user.last_name}</h2><p>{data.user.email}</p><span className={'a-status '+data.user.status}>{statusLabels[data.user.status]}</span></div></div><div className="a-actions">{permit('edit')&&<Link className="a-primary" href={'/admin/users/'+userId+'/edit'}>Düzenle</Link>}{permit('disable')&&userId!==actor.id&&<button disabled={busy} className="a-button" onClick={()=>void action(()=>api('users/'+userId+'/status','POST',{status:data.user.status==='ACTIVE'?'INACTIVE':'ACTIVE'}),()=>void load())}>{data.user.status==='ACTIVE'?'Pasife Al':'Aktifleştir'}</button>}{permit('reset_password')&&<button className="a-button" disabled={busy} onClick={()=>{setEditor({reset:true,password:''});}}>Şifreyi Sıfırla</button>}{can(actor,'permissions.manage')&&permit('edit')&&<Link className="a-button" href={'/admin/users/'+userId+'/edit#yetkiler'}>Yetkileri Düzenle</Link>}{accountAction(data.user)}</div><dl className="detail-grid">{[['personnel_no','Personel No'],['username','Kullanıcı Adı'],['phone','Telefon'],['extension','Dahili'],['start_date','İşe Giriş Tarihi'],['last_login','Son Giriş'],['created_at','Hesap Oluşturma Tarihi']].map(([k,label])=><div key={k}><dt>{label}</dt><dd>{format(data.user[k])}</dd></div>)}{[['company_id','Şirket','companies'],['location_id','Lokasyon','locations'],['department_id','Departman','departments'],['unit_id','Birim','units'],['job_title_id','Ünvan','job-titles'],['manager_user_id','Bağlı Yönetici','managers'],['employee_type_id','Çalışan Tipi','employeeTypes']].map(([k,label,group])=><div key={k}><dt>{label}</dt><dd>{options[group]?.find((r:Row)=>r.id===data.user[k])?.name??'—'}</dd></div>)}<div><dt>Rol</dt><dd>{data.roles?.join(', ')}</dd></div>{reportDetail()}<div><dt>Şifre değişikliği</dt><dd>{data.user.must_change_password?'Zorunlu':'Tamamlandı'}</dd></div></dl><h3>Özel Yetkiler</h3>{shownOverrides.length>0&&<ul className="override-list">{shownOverrides.map((p:Row)=><li key={p.permission_id}>{editorLabel(p.permission_id)} · {p.allowed?'İzin verildi':'Engellendi'}</li>)}</ul>}
  {hiddenCount>0&&<p className="field-note">Bu liste dışında {hiddenCount} özel yetki kaydı korunuyor.</p>}
  {!data.overrides?.length&&<p>Rolün varsayılan yetkileri kullanılıyor.</p>}</section></>}
  {userId&&can(actor,'organization.history')&&<Link className="a-button" href={'/admin/organization-history/'+userId}>Organizasyon Geçmişi</Link>}{userForm&&<form className="a-form" onSubmit={async e=>{e.preventDefault();const payload=Object.fromEntries(Object.keys(userEmpty).concat('temporary_password').filter(k=>form[k]!==undefined).map(k=>[k,form[k]]));const result=await action(()=>api('users'+(userId?'/'+userId:''),userId?'PATCH':'POST',payload));if(result&&!result.temporaryPassword)window.location.assign('/admin/users/'+result.id);}}><section className="a-card"><h2>Kişisel Bilgiler</h2><div className="form-grid">{input('personnel_no','Personel No','text',true)}{input('first_name','Ad','text',true)}{input('last_name','Soyad','text',true)}{upload('photo','Profil Fotoğrafı')}{input('birth_date','Doğum Tarihi','date')}<label className="a-check"><input type="checkbox" checked={!!form.show_in_directory} onChange={e=>set('show_in_directory',e.target.checked)}/>İletişim Rehberinde Göster</label><label className="a-check"><input type="checkbox" checked={!!form.show_birthday} onChange={e=>set('show_birthday',e.target.checked)}/>Doğum gününü portalda göster</label></div></section><section className="a-card"><h2>İletişim</h2><div className="form-grid">{input('email','Kurumsal E-posta','email',true)}{input('phone','Telefon','tel')}{input('extension','Dahili')}{input('expertise','Sorumluluk Alanları / Uzmanlıklar')}</div></section><section className="a-card"><h2>Organizasyon</h2><div className="form-grid">{select('company_id','Şirket',options.companies??[])}{select('location_id','Lokasyon',filtered('locations'))}{select('department_id','Departman',filtered('departments'))}{select('unit_id','Birim',filtered('units'))}{select('job_title_id','Ünvan',filtered('job-titles'))}<Field label="Yönetici Ara"><input placeholder="Ad soyad ile ara..." value={managerQuery} onChange={e=>setManagerQuery(e.target.value)}/></Field>{select('manager_user_id','Bağlı Olduğu Yönetici',(options.managers??[]).filter((m:Row)=>m.id!==userId&&(m.id===form.manager_user_id||m.name.toLocaleLowerCase('tr').includes(managerQuery.toLocaleLowerCase('tr')))))}{input('start_date','İşe Giriş Tarihi','date')}{select('employee_type_id','Çalışan Tipi',options.employeeTypes??[])}</div></section><section className="a-card"><h2>Hesap</h2><div className="form-grid">{input('username','Kullanıcı Adı','text',true)}{isNew&&<>{input('temporary_password','Geçici Şifre (boş bırakırsanız oluşturulur)','password')}<p className="field-note">En az 6 karakter. İlk girişte değiştirilmesi zorunludur.</p></>}{select('status','Hesap Durumu',Object.entries(statusLabels).map(([id,name])=>({id,name})),true,!isNew&&!permit('disable'))}</div></section><section id="yetkiler" className="a-card"><h2>Rol & Yetkiler</h2><Field label="Rol"><select disabled={!canAction(actor,'roles','manage')} value={form.role_ids?.[0]??'EMPLOYEE'} onChange={e=>setForm({...form,role_ids:[e.target.value],overrides:independentOverrides})}>{options.roles?.filter((r:Row)=>r.id!=='SUPER_ADMIN'||actor.roles.includes('SUPER_ADMIN')).map((r:Row)=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field><h3>Bu kullanıcı hangi bölümleri görebilir?</h3><p>İşaretli alanlar rol varsayılanlarını ve kullanıcıya özel izinleri birlikte gösterir.</p>{permissionGrid(form.overrides??{},roleDefaults(form.role_ids??[]),(key,value)=>setForm({...form,overrides:{...form.overrides,[key]:value}}),!can(actor,'permissions.manage'))}{can(actor,'permissions.manage')&&<button type="button" className="a-link" onClick={()=>set('overrides',independentOverrides)}>Rol varsayılanlarına dön</button>}

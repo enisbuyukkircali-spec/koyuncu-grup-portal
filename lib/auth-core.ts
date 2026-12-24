@@ -1,26 +1,40 @@
 import {database,transaction,lock,DB} from './db';
 import {AppError,digest,newToken,hashPassword,verifyPassword,validatePassword} from './security';
-import {Identity,rolePermissionIds,WINDYHUB_VIEW,WINDYHUB_MANAGER} from './permissions';
+import {mappedOffice} from './windyhub-offices';
+import {Identity,rolePermissionIds,WINDYHUB_VIEW,WINDYHUB_OFFICE,WINDYHUB_MANAGER} from './permissions';
 export const SESSION_COOKIE=process.env.NODE_ENV==='production'?'__Host-kg_session':'kg_session';
 export const LOGIN_ERROR='Kullanıcı adı/e-posta veya şifre hatalı.';
 const dummy='scrypt$131072$8$1$0123456789abcdef0123456789abcdef$'+'0'.repeat(128);
 // One database round trip per identity, with a fresh authorization snapshot.
 const identityColumns=`u.id,u.first_name,u.last_name,u.username,u.email,u.photo,u.must_change_password,
+ (SELECT c.name FROM companies c WHERE c.id=u.company_id AND c.active AND (to_jsonb(c)->>'archived_at') IS NULL) AS wh_company,
+ (SELECT l.name FROM locations l WHERE l.id=u.location_id AND l.company_id=u.company_id AND l.active AND (to_jsonb(l)->>'archived_at') IS NULL) AS wh_location,
  ARRAY(SELECT r.id FROM roles r JOIN user_roles ur ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.active=true) roles,
  ARRAY(SELECT DISTINCT rp.permission_id FROM role_permissions rp JOIN user_roles ur ON ur.role_id=rp.role_id JOIN roles r ON r.id=rp.role_id WHERE ur.user_id=u.id AND r.active=true) permissions,
  COALESCE((SELECT json_agg(json_build_object('permission_id',o.permission_id,'allowed',o.allowed)) FROM user_permission_overrides o WHERE o.user_id=u.id),'[]'::json) overrides`;
-type IdentityRow=Identity & {overrides:{permission_id:string;allowed:boolean}[]};
+type IdentityRow=Identity & {wh_company:string|null;wh_location:string|null;overrides:{permission_id:string;allowed:boolean}[]};
 function resolvedIdentity(row:IdentityRow|undefined):Identity|null{
  if(!row)return null;
- const {overrides,...actor}=row;
+ const {overrides,wh_company,wh_location,...actor}=row;
  const superAdmin=actor.roles.includes('SUPER_ADMIN');
  const perms=new Set(superAdmin?rolePermissionIds:actor.permissions);
  // Ignore even a stale WindyHub assignment stored on a role.
  perms.delete(WINDYHUB_VIEW);
+ perms.delete(WINDYHUB_OFFICE);
  perms.delete(WINDYHUB_MANAGER);
  for(const p of overrides){
-  if(superAdmin&&p.permission_id!==WINDYHUB_VIEW&&p.permission_id!==WINDYHUB_MANAGER)continue;
+  if(superAdmin&&p.permission_id!==WINDYHUB_VIEW&&p.permission_id!==WINDYHUB_OFFICE&&p.permission_id!==WINDYHUB_MANAGER)continue;
   if(p.allowed)perms.add(p.permission_id);else perms.delete(p.permission_id);
+ }
+ // Never infer a grant from a title or a role. Re-resolve the branch on each
+ // request. Conflicting grants and unknown/inactive branches fail closed.
+ if(perms.has(WINDYHUB_OFFICE)){
+  const office=mappedOffice(wh_company,wh_location);
+  if(!office||perms.has(WINDYHUB_VIEW)){
+   perms.delete(WINDYHUB_OFFICE);
+   perms.delete(WINDYHUB_VIEW);
+  }
+  return {...actor,windyHubOffice:office,permissions:[...perms]};
  }
  return {...actor,permissions:[...perms]};
 }

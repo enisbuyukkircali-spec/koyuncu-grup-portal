@@ -1,4 +1,8 @@
-import {createHash} from 'node:crypto';
+import {identityFor} from '../lib/auth-core';
+import {canViewWindyHub,canManageWindyHub,officeOnly,type Identity} from '../lib/permissions';
+import {serveWindyHub} from '../lib/windyhub';
+import {lock} from '../lib/db';
+import {createHash,randomUUID} from 'node:crypto';
 import {transaction,type DB} from '../lib/db';
 import {mappedOffice} from '../lib/windyhub-offices';
 
@@ -71,9 +75,57 @@ async function review(db:DB){
  if(!problems.length&&approved.size===18&&blocked===2)console.log('Office plan '+fingerprint);
  return {subjects,approved,owner,changes,expected,target,fingerprint,problems,blocked};
 }
-export async function officeReview(){
- return transaction(async db=>{
-  await db.query('SET TRANSACTION READ ONLY');
-  await review(db);
+// Read using synthetic identities, not user sessions. Check the private
+// HTTP path and its integrity checks before changing any permissions.
+export async function checkReports(){
+ const scopes=roster.map(r=>r[1]).filter(mode=>!['excluded','full'].includes(mode));
+ const reader:Identity={id:'scope-test',first_name:'QA',last_name:'Reader',username:'qa',email:'qa@example.test',photo:null,
+  must_change_password:false,roles:['EMPLOYEE'],permissions:[office],windyHubOffice:'ADB'};
+ if((await serveWindyHub({...reader,permissions:[]},[])).status!==403||
+    (await serveWindyHub(reader,['data.json'])).status!==403)throw Error('Invalid scope');
+ const shell=await serveWindyHub(reader,[]);
+ if(shell.status!==200||(String(await shell.text()).match(/data-page=/g)||[]).length!==2)throw Error('Missing office UI');
+ let scores=0;
+ for(let i=0;i<scopes.length;i+=4){
+  await Promise.all(scopes.slice(i,i+4).map(async code=>{
+   const response=await serveWindyHub({...reader,windyHubOffice:code},['office.json']);
+   if(response.status!==200)throw Error('Unavailable branch');
+   const data=await response.json();
+   if(data.code!==code||!data.gidisat?.office)throw Error('Mismatched branch');
+   if(data.nps?.scores?.length)scores++;
+  }));
+ }
+ console.log('Office report checks passed branches='+scopes.length+' withRatings='+scores);
+}
+const plan='be345dc8f229c4038fb0500345c71091f72ba11631fbddb9de6b36bfd6755039';
+export async function applyVerifiedPlan(){
+ const result=await transaction(async db=>{
+  await lock(db);
+  const prior=await db.query("SELECT 1 FROM audit_logs WHERE action='windyhub.granted' AND details->>'rollout'=$1 LIMIT 1",[plan]);
+  if(prior.rows.length)return 'previously applied';
+  const before=await review(db);
+  if(before.fingerprint!==plan||before.problems.length||before.approved.size!==18||before.blocked!==2||
+     before.changes.length!==16||before.changes.some(r=>r.grants.length||!before.approved.has(r.id)))throw Error('Roster changed');
+  await db.query("INSERT INTO permissions(id,name,group_name) VALUES ($1,'WindyHub · Bağlı olduğu ofis','Uygulama erişimi') ON CONFLICT (id) DO NOTHING",[office]);
+  for(const r of before.changes){
+   const [key]=before.expected(r);
+   if(![full,office].includes(key))throw Error('Unexpected scope');
+   await db.query('INSERT INTO user_permission_overrides(user_id,permission_id,allowed) VALUES($1,$2,true) ON CONFLICT(user_id,permission_id) DO UPDATE SET allowed=true',[r.id,key]);
+   await db.query('DELETE FROM sessions WHERE user_id=$1',[r.id]);
+   await db.query("INSERT INTO audit_logs(id,actor_user_id,action,entity_type,entity_id,details) VALUES ($1,NULL,'windyhub.granted','user',$2,$3)",
+    [randomUUID(),r.id,JSON.stringify({source:'approved-windyhub-rollout',rollout:plan,access:key===full?'full':'office'})]);
+  }
+  const after=await review(db);
+  if(after.problems.length||after.changes.length||after.approved.size!==18||after.subjects.length!==19||after.blocked!==2)throw Error('Invalid grant count');
+  for(const r of after.subjects){
+   const actor=await identityFor(db,r.id);
+   const target=after.target(r);
+   const limited=target!=='owner'&&target!=='full';
+   if(!actor||canManageWindyHub(actor)!==(target==='owner')||
+      officeOnly(actor)!==limited||(limited&&actor.windyHubOffice!==target)||
+      !actor.permissions.includes(limited?office:full)||canViewWindyHub(actor)===r.pending)throw Error('Invalid effective scope');
+  }
+  return 'grants=16 owner=1 full=4 office=14 otherReaders=0';
  });
+ console.log('Office transaction committed '+result);
 }

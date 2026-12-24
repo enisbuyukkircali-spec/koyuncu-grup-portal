@@ -1,3 +1,4 @@
+import {isOfficeKey} from './windyhub-offices';
 import {academyPermissions,academyOwn,academyTeam} from './academy-shared';
 import {organizationPermissions} from './organization-shared';
 import {reportPermissions} from './report-shared';
@@ -15,6 +16,8 @@ export const portalPermissions=[['home','Ana Sayfa'],['announcements','Duyurular
 export const adminResources=[['users','Kullanıcılar'],['companies','Şirketler'],['locations','Lokasyonlar'],['departments','Departmanlar'],['units','Birimler'],['jobtitles','Ünvanlar'],['roles','Roller']];
 // WindyHub can only be granted to an individual account, never to a role.
 export const WINDYHUB_VIEW='windyhub.view';
+// Personal, mutually exclusive with the full reader. Never a role checkbox.
+export const WINDYHUB_OFFICE='windyhub.office';
 // Deliberately absent from the editable permission catalog. Only the offline
 // setup command can designate this manager, using a verified portal account.
 export const WINDYHUB_MANAGER='windyhub.manage';
@@ -31,12 +34,18 @@ export const initialRoles:Record<string,{name:string;permissions:string[]}>= {
  IT_ADMIN:{name:'BT Yöneticisi',permissions:['reports.view_management','reports.view_inventory','reports.view_service_desk','reports.export',...employee,...workflowPermissions.filter(p=>p.startsWith('requests.')||p.startsWith('request_types.')),...inventoryPermissions,'admin.view','users.view','users.create','users.edit','users.disable','users.reset_password']},
  CONTENT_ADMIN:{name:'İçerik Yöneticisi',permissions:['surveys.manage','surveys.results',...brandPermissions,'suggestions.manage',...employee,'admin.view',...contentPermissions.map(p=>p.id)]},MANAGER:{name:'Birim Yöneticisi',permissions:[...academyTeam,...employee,'approvals.view','approvals.approve']},EMPLOYEE:{name:'Çalışan',permissions:employee}
 };
-export type Identity={id:string;first_name:string;last_name:string;username:string;email:string;photo:string|null;must_change_password:boolean;roles:string[];permissions:string[]};
+export type Identity={windyHubOffice?:string|null;id:string;first_name:string;last_name:string;username:string;email:string;photo:string|null;must_change_password:boolean;roles:string[];permissions:string[]};
 export function canViewWindyHub(actor:Identity){
- return !actor.must_change_password && actor.permissions.includes(WINDYHUB_VIEW);
+ if(actor.must_change_password||!actor.roles.length)return false;
+ const full=actor.permissions.includes(WINDYHUB_VIEW);
+ if(!officeOnly(actor))return full;
+ return !full&&actor.permissions.includes(WINDYHUB_OFFICE)&&isOfficeKey(actor.windyHubOffice);
+}
+export function officeOnly(actor:Identity){
+ return actor.permissions.includes(WINDYHUB_OFFICE)||actor.windyHubOffice!==undefined;
 }
 export function canManageWindyHub(actor:Identity){
- return canViewWindyHub(actor)&&actor.roles.includes('SUPER_ADMIN')&&actor.permissions.includes(WINDYHUB_MANAGER);
+ return canViewWindyHub(actor)&&!officeOnly(actor)&&actor.roles.includes('SUPER_ADMIN')&&actor.permissions.includes(WINDYHUB_MANAGER);
 }
 export function can(actor:Identity,permission:string){
  if(permission===WINDYHUB_MANAGER)return canManageWindyHub(actor);

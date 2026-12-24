@@ -9,8 +9,8 @@ import {injectTestDB} from '../lib/db';
 import {seed} from '../lib/seed';
 import {newToken,digest} from '../lib/security';
 import {identityFor,sessionIdentity} from '../lib/auth-core';
-import {adminRead,saveUser,saveRole,userAction} from '../lib/admin';
-import {can,canAction,canViewWindyHub,canManageWindyHub,WINDYHUB_VIEW,WINDYHUB_MANAGER} from '../lib/permissions';
+import {adminRead,saveOrg,saveUser,saveRole,userAction} from '../lib/admin';
+import {can,canAction,canViewWindyHub,canManageWindyHub,officeOnly,WINDYHUB_VIEW,WINDYHUB_MANAGER,WINDYHUB_OFFICE} from '../lib/permissions';
 import {grantInitialWindyHub,validateWindyHubOwner} from '../scripts/grant-windyhub';
 import {buildPortal} from '../scripts/vercel-build';
 
@@ -54,6 +54,7 @@ test('WindyHub uses explicit personal access and protects all changes',async t=>
  await t.test('new and existing installations deny all roles by default',async()=>{
   await seed(db);
   assert.equal((await db.query('SELECT * FROM role_permissions WHERE permission_id=$1',[WINDYHUB_VIEW])).rows.length,0);
+  assert.equal((await db.query('SELECT * FROM role_permissions WHERE permission_id=$1',[WINDYHUB_OFFICE])).rows.length,0);
   for(const user of [owner,second,admin,staff]){
    assert.equal(canViewWindyHub(user.actor),false);
    assert.equal(canManageWindyHub(user.actor),false);
@@ -85,7 +86,7 @@ test('WindyHub uses explicit personal access and protects all changes',async t=>
   await assert.rejects(()=>grantInitialWindyHub('owner',owner.data.email),{status:409});
   await db.query('UPDATE user_permission_overrides SET allowed=false WHERE user_id=$1',[second.id]);
   await db.query('DELETE FROM user_permission_overrides WHERE permission_id=$1',[WINDYHUB_VIEW]);
-  await db.query('DELETE FROM permissions WHERE id=$1',[WINDYHUB_VIEW]);
+  await db.query('DELETE FROM permissions WHERE id IN ($1,$2)',[WINDYHUB_VIEW,WINDYHUB_OFFICE]);
   await db.query("INSERT INTO user_permission_overrides VALUES ($1,'portal.documents.view',false)",[second.id]);
   await db.query("INSERT INTO companies (id,name,code) VALUES ($1,'Original company','KEEP')",[randomUUID()]);
   const records=async()=>Promise.all([
@@ -173,5 +174,135 @@ test('WindyHub uses explicit personal access and protects all changes',async t=>
   assert.equal(canViewWindyHub((await identityFor(db,staff.id))!),false);
   const actions=(await db.query("SELECT action FROM audit_logs WHERE actor_user_id=$1 AND entity_id=$2 AND action LIKE 'windyhub.%' ORDER BY action",[owner.id,staff.id])).rows;
   assert.deepEqual(actions,[{action:'windyhub.granted'},{action:'windyhub.revoked'}]);
+ });
+
+ // All tests below use a real organization relationship and synthetic users.
+ // An enabled role, matching location or job title alone must not grant access.
+ const company=(await saveOrg(owner.actor,'companies',{name:'Windycar',code:'TEST-WC',active:true})).id;
+ const branch=async(name:string,code:string)=>(await saveOrg(owner.actor,'locations',
+  {company_id:company,name,code,active:true,timezone:'Europe/Istanbul'})).id;
+ const adb=await branch('İzmir Adnan Menderes Havalimanı','TEST-ADB');
+ const ist=await branch('İstanbul Havalimanı','TEST-IST');
+ const unmapped=await branch('İstanbul','TEST-UNKNOWN');
+ const employee=await fixture('officeuser','EMPLOYEE');
+ const manager=await fixture('regional','MANAGER');
+ const office={overrides:{[WINDYHUB_OFFICE]:true}};
+ const both={overrides:{[WINDYHUB_VIEW]:true,[WINDYHUB_OFFICE]:true}};
+ const atAdb={...employee.data,company_id:company,location_id:adb};
+ const atIst={...atAdb,location_id:ist};
+ const officeDetail=new URL('https://portal.test/api/admin/users/'+employee.id);
+ const current=async()=>(await identityFor(db,employee.id))!;
+ const stored=async()=>(await db.query("SELECT permission_id FROM user_permission_overrides WHERE user_id=$1 AND allowed AND permission_id LIKE 'windyhub.%' ORDER BY permission_id",[employee.id])).rows;
+
+ await t.test('office, full and none are mutually exclusive personal decisions by the designated manager',async()=>{
+  await saveUser(owner.actor,atAdb,employee.id);
+  assert.equal(canViewWindyHub(await current()),false);
+  await assert.rejects(()=>saveRole(owner.actor,{id:'TEST_OFFICE',name:'Office',active:true,permissions:[WINDYHUB_OFFICE]}),{name:'ZodError'});
+  await assert.rejects(()=>saveUser(owner.actor,{...employee.data,...office},employee.id),{status:400});
+  await assert.rejects(()=>saveUser(owner.actor,{...atAdb,location_id:unmapped,...office},employee.id),{status:400});
+  await assert.rejects(()=>saveUser(owner.actor,{...atAdb,...both},employee.id),{status:400});
+  await assert.rejects(()=>saveUser(owner.actor,{...owner.data,company_id:company,location_id:adb,...office},owner.id),{status:400});
+  await assert.rejects(()=>saveUser(owner.actor,owner.data,owner.id),{status:400});
+  assert.equal(canManageWindyHub((await identityFor(db,owner.id))!),true);
+  assert.deepEqual(await stored(),[]);
+
+  // Existing deployments may not have a permission record for office grants.
+  await db.query('DELETE FROM permissions WHERE id=$1',[WINDYHUB_OFFICE]);
+  const before=await session(employee.id);
+  await saveUser(owner.actor,{...atAdb,...office},employee.id);
+  assert.equal(await sessionIdentity(before),null);
+  const restricted=await current();
+  assert.equal(canViewWindyHub(restricted),true);
+  assert.equal(officeOnly(restricted),true);
+  assert.equal(restricted.windyHubOffice,'ADB');
+  assert.equal(canManageWindyHub(restricted),false);
+  assert.deepEqual(await stored(),[{permission_id:WINDYHUB_OFFICE}]);
+  await assert.rejects(()=>saveUser(owner.actor,{...atAdb,...both},employee.id),{status:400});
+  assert.deepEqual(await stored(),[{permission_id:WINDYHUB_OFFICE}]);
+  const first=await session(employee.id);
+  await saveUser(owner.actor,{...atAdb,...allow},employee.id);
+  assert.equal(await sessionIdentity(first),null);
+  const full=await current();
+  assert.equal(canViewWindyHub(full),true);
+  assert.equal(officeOnly(full),false);
+  assert.equal(canManageWindyHub(full),false);
+  assert.deepEqual(await stored(),[{permission_id:WINDYHUB_VIEW}]);
+  const secondSession=await session(employee.id);
+  await saveUser(owner.actor,atAdb,employee.id);
+  assert.equal(await sessionIdentity(secondSession),null);
+  assert.equal(canViewWindyHub(await current()),false);
+  assert.deepEqual(await stored(),[]);
+ });
+
+ await t.test('office grants apply independently of role and ignore stale role permissions',async()=>{
+  await db.query("INSERT INTO role_permissions VALUES ('EMPLOYEE',$1)",[WINDYHUB_OFFICE]);
+  try{assert.equal(canViewWindyHub(await current()),false);}
+  finally{await db.query("DELETE FROM role_permissions WHERE role_id='EMPLOYEE' AND permission_id=$1",[WINDYHUB_OFFICE]);}
+  const input={...manager.data,company_id:company,location_id:ist};
+  await saveUser(owner.actor,input,manager.id);
+  assert.equal(canViewWindyHub((await identityFor(db,manager.id))!),false);
+  await saveUser(owner.actor,{...input,...office},manager.id);
+  const reader=(await identityFor(db,manager.id))!;
+  assert.equal(canViewWindyHub(reader),true);
+  assert.equal(officeOnly(reader),true);
+  assert.equal(reader.windyHubOffice,'IST');
+  assert.equal(canManageWindyHub(reader),false);
+ });
+
+ await t.test('full readers cannot reveal, alter, move or reset an office reader, and ordinary edits preserve the grant',async()=>{
+  await saveUser(owner.actor,{...atAdb,...office},employee.id);
+  const reader=(await identityFor(db,admin.id))!;
+  assert.equal(canViewWindyHub(reader),true);
+  assert.equal(officeOnly(reader),false);
+  assert.equal(canManageWindyHub(reader),false);
+  const visible=await adminRead(owner.actor,'users',officeDetail,employee.id) as any;
+  assert.deepEqual(visible.overrides,[{permission_id:WINDYHUB_OFFICE,allowed:true}]);
+  const token=await session(employee.id);
+  for(const editor of [reader,second.actor]){
+   assert.deepEqual((await adminRead(editor,'users',officeDetail,employee.id) as any).overrides,[]);
+   for(const payload of [{...atAdb,...office},{...atAdb,...allow},{...atAdb,overrides:{[WINDYHUB_OFFICE]:false}},atIst]){
+    await assert.rejects(()=>saveUser(editor,payload,employee.id),{status:403});
+   }
+  }
+  await assert.rejects(()=>userAction(reader,employee.id,'reset-password',{}),{status:403});
+  await saveUser(reader,{...atAdb,phone:'555'},employee.id);
+  assert.equal((await sessionIdentity(token))?.windyHubOffice,'ADB');
+  assert.deepEqual(await stored(),[{permission_id:WINDYHUB_OFFICE}]);
+  await saveUser(owner.actor,{...atIst,...office},employee.id);
+  assert.equal((await current()).windyHubOffice,'IST');
+  assert.equal(await sessionIdentity(token),null);
+ });
+
+ await t.test('inactive or unmapped organizations cannot issue or retain office access',async()=>{
+  await saveUser(owner.actor,{...atAdb,...office},employee.id);
+  const token=await session(employee.id);
+  for(const [table,id] of [['locations',adb],['companies',company]] as const){
+   await db.query('UPDATE '+table+' SET active=false WHERE id=$1',[id]);
+   try{
+    assert.equal(canViewWindyHub(await current()),false);
+    assert.equal(canViewWindyHub((await sessionIdentity(token))!),false);
+    await assert.rejects(()=>saveUser(owner.actor,{...atAdb,...office},employee.id),{status:400});
+   }finally{await db.query('UPDATE '+table+' SET active=true WHERE id=$1',[id]);}
+  }
+  await db.query("UPDATE companies SET name='Another company' WHERE id=$1",[company]);
+  try{
+   assert.equal(canViewWindyHub(await current()),false);
+   await assert.rejects(()=>saveUser(owner.actor,{...atAdb,...office},employee.id),{status:400});
+  }finally{await db.query("UPDATE companies SET name='Windycar' WHERE id=$1",[company]);}
+  assert.equal((await current()).windyHubOffice,'ADB');
+  await saveUser(owner.actor,atAdb,employee.id);
+  assert.equal(await sessionIdentity(token),null);
+  assert.equal(canViewWindyHub(await current()),false);
+  assert.deepEqual(await stored(),[]);
+ });
+
+ await t.test('authorized reset ends the office session and access waits for a new password',async()=>{
+  await saveUser(owner.actor,{...atAdb,...office},employee.id);
+  const token=await session(employee.id);
+  await userAction(owner.actor,employee.id,'reset-password',{});
+  assert.equal(await sessionIdentity(token),null);
+  const reset=await current();
+  assert.equal(reset.must_change_password,true);
+  assert.equal(canViewWindyHub(reset),false);
  });
 });

@@ -3,7 +3,8 @@ import {readFile, realpath} from 'node:fs/promises';
 import {isAbsolute, resolve, sep} from 'node:path';
 import {promisify} from 'node:util';
 import {gunzip} from 'node:zlib';
-import {can, canViewWindyHub, type Identity} from './permissions';
+import {officeMatches} from './windyhub-offices';
+import {can, canViewWindyHub, officeOnly, type Identity} from './permissions';
 import {portalMenu, portalMenuPaths} from './portal-menu';
 
 const unzip = promisify(gunzip);
@@ -14,6 +15,17 @@ const mime: Record<string,string> = {
   svg:'image/svg+xml', woff2:'font/woff2', pdf:'application/pdf',
 };
 const denied = new Set(['pwa.mjs','sw.js','offline-core.js','offline-manifest.json','offline-session.json','manifest.webmanifest','assets/login.js']);
+// Only this closed set of presentation assets can be requested by employees.
+// The single dataset URL is resolved exclusively by the live session.
+const officeAssets=new Set([
+ 'style.css','bulletin.css','pwa.css','office.css','office.mjs',
+ 'bulletin-icons.mjs','bulletin-nav.mjs','gidisat-model.mjs','gidisat-company-fleet.mjs',
+ 'gidisat-range.mjs','gidisat-fleet-period.mjs','assets/windyhub-bi-favicon-32-v1.png',
+ ...['source-sans-3','source-serif-4'].flatMap(f=>['latin','latin-ext'].map(lang=>'assets/fonts/'+f+'-'+lang+'-wght-normal.woff2')),
+]);
+function reportSubject(actor:Identity){
+ return officeOnly(actor)?actor.id+':office:'+actor.windyHubOffice:actor.id;
+}
 const reportOrigin='https://giris.koyuncuport.com/_group-report/';
 const maxAssetBytes=128*1024*1024;
 const maxManifestBytes=256*1024;
@@ -150,7 +162,7 @@ function renderShell(html:string, manifest:Manifest, actor:Identity) {
   const displayName=[actor.first_name,actor.last_name].filter(Boolean).join(' ').trim();
   const navigation='<meta name="kp-portal-links" content="'+encodeURIComponent(JSON.stringify(links))+'">'+
     '<meta name="kp-actor" content="'+encodeURIComponent(displayName)+'">';
-  const updated=html.replace('<head>','<head><base href="/windyhub/"><meta name="windyhub-revision" content="'+manifest.revision+'"><meta name="windyhub-subject" content="'+encodeURIComponent(actor.id)+'">'+navigation)
+  const updated=html.replace('<head>','<head><base href="/windyhub/"><meta name="windyhub-revision" content="'+manifest.revision+'"><meta name="windyhub-subject" content="'+encodeURIComponent(reportSubject(actor))+'">'+navigation)
     .replace(/<link rel="manifest"[^>]*>/g,'')
     .replaceAll('href="/assets/','href="/windyhub/assets/')
     .replace('src="./pwa.mjs"','src="/windyhub-session.js"')
@@ -175,16 +187,27 @@ export async function serveWindyHub(actor:Identity|null, parts:string[], release
     errorPage(403,'Erişim izniniz yok','Bu raporu görüntülemek için portal yöneticinizden yetki isteyebilirsiniz.'):
     reply(403,'Erişim izniniz yok.');
   const path=parts.join('/');
+  const limited=officeOnly(actor);
+  // Internal bundle names are never public routes, including for full users.
+  if(parts[0]==='office-reports'||path==='office-shell.html')return reply(404,'Bulunamadı.');
+  if(limited&&!home&&path!=='session'&&path!=='office.json'&&!officeAssets.has(path))return reply(403,'Erişim izniniz yok.');
+  if(!limited&&path==='office.json')return reply(404,'Bulunamadı.');
   const ext=path.split('.').pop()!;
   if(!validPath(parts)||denied.has(path)||(!home&&path!=='session'&&!Object.hasOwn(mime,ext)))return reply(404,'Bulunamadı.');
   try{
     const source=await reportSource(releasePath);
     const manifest=await release(source);
-    if(path==='session')return reply(200,JSON.stringify({revision:manifest.revision,cutoff:manifest.cutoff,subject:actor.id}),mime.json);
-    const file=home?'offline-shell.html':path;
+    if(path==='session')return reply(200,JSON.stringify({revision:manifest.revision,cutoff:manifest.cutoff,subject:reportSubject(actor)}),mime.json);
+    const file=home?(limited?'office-shell.html':'offline-shell.html'):
+      limited&&path==='office.json'?'office-reports/'+actor.windyHubOffice+'.json':path;
     const entry=manifest.files.find(item=>item.url==='/'+file);
     if(!entry)return reply(404,'Bulunamadı.');
     const bytes=await readVerified(source,file,entry,manifest.revision);
+    if(limited&&path==='office.json'){
+      const data=JSON.parse(bytes.toString('utf8'));
+      if(data.code!==actor.windyHubOffice||!officeMatches(data.code,data.gidisat?.office)||data.gidisat?.defaultCutoff!==manifest.cutoff)
+        throw Error('Office report does not match assignment');
+    }
     if(home)return reply(200,renderShell(bytes.toString('utf8'),manifest,actor),'text/html; charset=utf-8');
     return reply(200,bytes,mime[ext]);
   }catch{

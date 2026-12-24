@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {usePathname} from 'next/navigation';
 import {useEffect,useRef,useState} from 'react';
-import {Identity,can,canViewWindyHub,WINDYHUB_VIEW} from '@/lib/permissions';
+import {Identity,can,canViewWindyHub,officeOnly,WINDYHUB_VIEW} from '@/lib/permissions';
 import {portalMenu,portalMenuPaths} from '@/lib/portal-menu';
 import {Building2, CalendarClock, ChartNoAxesCombined, ChevronDown, ClipboardCheck, ClipboardList, Megaphone, Newspaper, PanelsTopLeft, Settings, Timer, X} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
@@ -14,6 +14,7 @@ const menuIcons:Record<(typeof portalMenu)[number]['name'], LucideIcon>={
   'Ajandam':CalendarClock, 'Kurumsal İletişim':PanelsTopLeft, 'Ayarlar':Settings,
 };
 
+const officeReports=[['gidisat','Gidişat Tablosu'],['nps','NPS Skoru']] as const;
 const windyHubReports=[
   ['gidisat','Gidişat Tablosu'], ['sales','Satış Performansı'],
   ['reservations','Rezervasyon Performansı'], ['wheego','Wheego'],
@@ -47,7 +48,7 @@ export default function PortalSidebar({actor,open,onClose}:{actor:Identity;open:
            <ChevronDown size={15} aria-hidden="true"/>
          </button>
          <div id="windyhub-reports" hidden={!reportsOpen}>
-           {windyHubReports.map(([page,title])=>(
+           {(officeOnly(actor)?officeReports:windyHubReports).map(([page,title])=>(
              <a key={page} href={`${portalMenuPaths.WindyHub}#page=${page}&year=compare`} onClick={onClose}>{title}</a>
            ))}
          </div>
