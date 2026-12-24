@@ -17,7 +17,7 @@ async function checkTransport(settings:Settings) {
  if(response.status!==200){console.error('Rapor bağlantısı kurulamadı.',response.status);throw Error('Report unavailable');}
  const manifest=await response.json();
  if(!/^[a-f0-9]{64}$/.test(manifest.revision)||manifest.revision!==response.headers.get('x-windyhub-revision')||
-    !Array.isArray(manifest.files)||!['/offline-shell.html','/app.mjs','/data.json'].every(url=>manifest.files.some((f:{url:string})=>f.url===url)))throw Error('Invalid release');
+    !Array.isArray(manifest.files)||!['/offline-shell.html','/app.mjs','/data.json','/office-shell.html','/office.mjs','/office.css','/office-reports/ADB.json','/office-reports/IST.json'].every(url=>manifest.files.some((f:{url:string})=>f.url===url)))throw Error('Invalid release');
  console.log('Güvenli rapor bağlantısı doğrulandı.');
 }
 
@@ -38,7 +38,10 @@ export async function buildPortal(settings:Settings,compile:()=>boolean=nextBuil
  if(grant&&!validate)throw Error('validation required');
  const username=settings.KOYUNCUPORT_OWNER_USERNAME??'';
  const email=settings.KOYUNCUPORT_OWNER_EMAIL??'';
- if(validate&&compile===nextBuild)await checkTransport(settings);
+ if(compile===nextBuild&&settings.VERCEL_ENV==='production'){
+  await (await import('./office-rollout')).officeReview();
+  await checkTransport(settings);
+ }else if(validate&&compile===nextBuild)await checkTransport(settings);
  const ownerId=validate?await validateWindyHubOwner(username,email):undefined;
  if(validate)console.log('Portal doğrulaması başarılı.');
  if(!compile())throw Error('build failed');
