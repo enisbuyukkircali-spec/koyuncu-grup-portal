@@ -63,3 +63,20 @@ a.cardlink:global(.a-card) p {font-size:15px;line-height:1.55}
   .story {margin:15px 15px 0}
   a.cardlink .teaser h2 {font-size:21px}
 }
+
+:global(.portal-inner.bulletin) .photo {border-radius:0}
+:global(.portal-inner.bulletin) a.cardlink:global(.a-card),
+:global(.portal-inner.bulletin) article.piece:global(.a-card) {border:0;border-radius:0;background:none;padding:0;margin:0 auto 20px;box-shadow:none}
+:global(.portal-inner.bulletin) .byline {color:var(--muted);font-size:14px}
+:global(.portal-inner.bulletin) .byline b {padding:0;background:none;font-size:14px;color:var(--ink);font-weight:600}
+:global(.portal-inner.bulletin) .byline span {gap:7px}
+:global(.portal-inner.bulletin) .teaser h2 {font:555 clamp(24px,2vw,32px)/1.18 var(--type);color:var(--ink);margin:10px 0;letter-spacing:-.65px}
+:global(.portal-inner.bulletin) .story {border-color:var(--line);padding-top:22px}
+:global(.portal-inner.bulletin) .story p {max-width:76ch;font-size:17px;line-height:1.62}
+:global(.portal-inner.bulletin) :is(.go,.back) {color:var(--accent);font-size:15px;font-weight:580}
+@media (max-width:1023px) {
+  :global(.portal-inner.bulletin) :is(.teaser,.headline,.story) {padding:0}
+  :global(.portal-inner.bulletin) .story {padding-top:16px}
+  :global(.portal-inner.bulletin) .byline {font-size:13.5px}
+  :global(.portal-inner.bulletin) .piece .headline h1 {font-size:clamp(24px,6vw,30px);letter-spacing:-.75px;margin:10px 0}
+}

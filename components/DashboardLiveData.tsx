@@ -34,16 +34,24 @@ export function MarketStrip({data}:{data:DashboardViewData}){
 }
 const icons={clear:Sun,'partly-cloudy':CloudSun,overcast:Cloud,fog:CloudFog,drizzle:CloudDrizzle,rain:CloudRain,'heavy-rain':CloudRainWind,snow:CloudSnow,storm:CloudLightning,unknown:Cloud};
 export function WeatherCard({data}:{data:DashboardViewData}){
+ const [expanded,setExpanded]=useState(false);
  const [index,setIndex]=useState(0);const touch=useRef<{x:number;y:number}|null>(null);const weather=data.weather;
  const today=weather?localDate(new Date(),weather.timezone):'';
  const days=weather?.days.filter(d=>d.date>=today)||[];const selected=Math.min(index,Math.max(0,days.length-1));const day=days[selected];
  const move=(delta:number)=>setIndex(slideIndex(selected,delta,days.length));
  if(!weather||!day)return <section className="weather live-weather weather-unavailable" aria-label="Hava durumu"><Cloud size={26}/><p>{data.weatherMessage||'Hava durumu bilgisi alınamadı'}</p></section>;
+ const TodayIcon=icons[days[0].group];
+ const currentTemp=days[0].date===today?weather.current:days[0].temperature;
  const Icon=icons[day.group];const isToday=day.date===today;
  const label=isToday?'Bugün':new Intl.DateTimeFormat('tr-TR',{weekday:'long',timeZone:'UTC'}).format(new Date(day.date+'T12:00:00Z'));
  const temperature=isToday?weather.current:day.temperature;
  const tooltip=`${weather.resolution} · MET Norway · Güncelleme: ${new Date(weather.updatedAt).toLocaleString('tr-TR',{timeZone:weather.timezone})} · Sıcaklıklar model tahmini; min/max mevcut tahmin örneklerinden. ${weather.stale?'Son başarılı veri.':''}`;
  return <section className={`weather live-weather weather-${day.group}`} aria-label="7 günlük hava tahmini" aria-roledescription="karusel" title={tooltip} onTouchStart={event=>{touch.current={x:event.touches[0].clientX,y:event.touches[0].clientY};}} onTouchEnd={event=>{if(touch.current){move(swipeDelta(touch.current.x,touch.current.y,event.changedTouches[0].clientX,event.changedTouches[0].clientY));touch.current=null;}}} onTouchCancel={()=>{touch.current=null;}}>
+  <button type="button" className="phone-forecast" aria-expanded={expanded}
+    onClick={()=>{setExpanded(!expanded);setIndex(0);}} aria-label={weather.location+' hava tahmini, '+(currentTemp===null?'':Math.round(currentTemp)+'°')}>
+    <TodayIcon size={17} aria-hidden/><span>{weather.location} {currentTemp===null?'–':Math.round(currentTemp)}°</span>
+    <ChevronRight size={12} aria-hidden/>
+  </button>
   <div className="weather-location"><MapPin size={11}/>{weather.resolution.includes('yaklaşık il')?<a href="https://github.com/open-admin-data/turkey-administrative-divisions" target="_blank" rel="noreferrer" title={`${weather.resolution} · Konum: Open Admin Data, CC BY 4.0 (ad/koordinat özeti)`}>{weather.location}</a>:<span>{weather.location}</span>}</div>
   <div className="weather-nav"><button onClick={()=>move(-1)} disabled={selected===0} aria-label="Önceki hava tahmini"><ChevronLeft size={14}/></button><time dateTime={day.date}>{label}</time><button onClick={()=>move(1)} disabled={selected===days.length-1} aria-label="Sonraki hava tahmini"><ChevronRight size={14}/></button></div>
   <div className="weather-slide" aria-live="polite" aria-label={`${label}, ${day.label}`}><strong><Icon size={29}/>{temperature===null?'--':Math.round(temperature)}°</strong><span>{day.label}</span><small>↑ {Math.round(day.max)}° / ↓ {Math.round(day.min)}°</small></div>

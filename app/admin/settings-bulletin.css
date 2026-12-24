@@ -1,0 +1,287 @@
+/* Ayarlar. Some management pages have no sidebar and use .admin-content directly. */
+.settings-bulletin {
+  --a-navy: #00152c;
+  --a-blue: #164f77;
+  --a-muted: #506275;
+  --a-line: #d9dee1;
+  --a-bg: #f4f6f7;
+  --text-primary: #132d43;
+  --text-secondary: var(--a-muted);
+  --primary: var(--a-blue);
+  --side: clamp(210px, 15.4vw, 250px);
+  --edge: clamp(26px, 2.45vw, 50px);
+  --type: "Source Serif", Georgia, serif;
+  min-height: 100vh;
+  --paper: white;
+  background: var(--paper);
+  color: var(--text-primary);
+  font: 400 15px/1.4 "Source Sans", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  accent-color: var(--a-blue);
+  -webkit-font-smoothing: antialiased;
+}
+.settings-bulletin .admin-shell { background: var(--paper); font-size: inherit; }
+.settings-bulletin .admin-nav {
+  width: var(--side);
+  padding: 0 14px 24px;
+  gap: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #51718a transparent;
+}
+.settings-bulletin .admin-main { margin-left: var(--side); }
+.settings-bulletin .admin-nav :is(a, summary) {
+  font-size: 15px;
+  font-weight: 460;
+  line-height: 1.3;
+  color: #f0f3f7;
+  border-radius: 2px;
+  padding: 9px 10px;
+  cursor: pointer;
+}
+.settings-bulletin .admin-nav .admin-brand {
+  display: flex;
+  align-items: center;
+  min-height: 95px;
+  padding: 0 10px !important;
+}
+.settings-bulletin .admin-brand img { width: 129px; height: auto; }
+.settings-bulletin .admin-nav > small {
+  margin: 12px 10px 2px;
+  padding: 14px 0 4px;
+  color: #b8c9d7;
+  font-weight: 520;
+  font-size: 11px;
+  border-top: 1px solid #ffffff30;
+}
+.settings-bulletin .admin-nav .admin-brand + small { border: 0; margin-top: 0; padding-top: 0; }
+.settings-bulletin .admin-nav details a { padding-left: 20px; color: #c5d6e6; font-size: 14px; }
+.settings-bulletin .admin-nav > a[href="/"] { padding-top: 16px; border-top: 1px solid #ffffff30; }
+.settings-bulletin .admin-nav :is(a, summary):hover { background: #ffffff12; color: white; }
+.settings-bulletin .admin-nav a.current {
+  background: #ffffff17;
+  box-shadow: inset 2px 0 #c0d1df;
+  color: white;
+  font-weight: 600;
+}
+.settings-bulletin .admin-nav :focus-visible { outline: 2px solid white; outline-offset: 0; }
+.settings-bulletin .admin-header { height: 70px; padding: 0 var(--edge); font-size: 15px; }
+.settings-bulletin .admin-header > a { text-decoration: none; color: var(--a-blue); }
+.settings-bulletin .account-trigger {
+  font-size: 15px;
+  font-weight: 600;
+  padding: 8px 0 8px 16px;
+  background: white;
+  border: 0;
+  border-left: 1px solid var(--a-line);
+  border-radius: 0;
+}
+.settings-bulletin .account-dropdown { border-radius: 2px; box-shadow: 0 5px 16px #00152c12; }
+.settings-bulletin .account-dropdown :is(a,button) { font-size: 14px; }
+.settings-bulletin .admin-content { padding: 28px var(--edge) 45px; }
+.settings-bulletin .eyebrow { font-size: 12px; font-weight: 540; letter-spacing: 1px; color: var(--a-muted); }
+.settings-bulletin h1 {
+  font: 540 clamp(29px, 2.3vw, 42px)/1.18 var(--type);
+  letter-spacing: -.95px;
+  color: var(--text-primary);
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.settings-bulletin .admin-heading h1 { margin: 5px 0 0; }
+.settings-bulletin :is(.admin-content, .admin-modal, .account-change-dialog) h2 {
+  font: 570 clamp(20px, 1.53vw, 25px)/1.24 var(--type);
+  letter-spacing: -.54px;
+  color: var(--text-primary);
+}
+.settings-bulletin .admin-stat-grid {
+  gap: 0;
+  border-block: 1px solid #b6c0c5;
+  margin-bottom: 32px;
+}
+.settings-bulletin .admin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px var(--edge);
+  border: 0;
+  border-radius: 0;
+}
+.settings-bulletin .admin-stat:nth-child(3n+1) { padding-left: 0; }
+.settings-bulletin .admin-stat:not(:nth-child(3n+1)) { border-left: 1px solid var(--a-line); }
+.settings-bulletin .admin-stat:nth-child(n+4) { border-top: 1px solid var(--a-line); }
+.settings-bulletin .admin-stat span { font-size: 15px; }
+.settings-bulletin .admin-stat strong { font: 520 30px/1.14 "Source Sans", Arial, sans-serif; margin: 0; color: var(--text-primary); }
+.settings-bulletin .a-card {
+  background: var(--paper);
+  border: 0;
+  border-top: 1px solid var(--a-line);
+  border-radius: 0;
+  padding: 20px 0;
+  min-width: 0;
+}
+.settings-bulletin .admin-stat-grid + .a-card { border: 0; padding-top: 0; }
+.settings-bulletin .a-card h2 { margin-bottom: 16px; overflow-wrap: anywhere; }
+.settings-bulletin .a-card h3 { font-size: 16px; font-weight: 600; }
+.settings-bulletin .a-card p, .settings-bulletin .admin-content > p { font-size: 15px; line-height: 1.55; }
+.settings-bulletin .admin-content > p { margin-bottom: 16px; }
+.settings-bulletin :is(.a-card, .admin-content) a:not([class]) { color: var(--a-blue); text-underline-offset: 3px; }
+.settings-bulletin :is(.admin-modal, .account-change-dialog, .account-change-person, .a-secret,
+  .a-primary, .a-button, .a-status, .a-table-wrap, .permission-grid fieldset,
+  .form-error, .form-success, .content-cover, .brand-file-icon, .brand-card img) { border-radius: 2px; }
+.settings-bulletin :is(.a-primary, .a-button, .a-link, .a-field, .a-pagination, .permission-check,
+  .permission-grid legend, .a-empty, .admin-modal p, .detail-grid dd, .override-list) { font-size: 14px; }
+.settings-bulletin .a-primary:not(.account-confirm-delete):enabled:hover,
+.settings-bulletin a.a-primary:hover { background: #103c5b; }
+.settings-bulletin .a-button:not(.account-action):hover { border-color: #92a2ae; background: var(--a-bg); }
+.settings-bulletin .a-link:hover, .settings-bulletin .a-table a:hover { text-decoration: underline; }
+.settings-bulletin :is(.a-field, .a-filters) :is(input,select,textarea) {
+  border-color: #bdc8ce;
+  border-radius: 2px;
+  font-size: 14px;
+  max-width: 100%;
+}
+.settings-bulletin .a-filters > :is(input, select) { height: 42px; min-width: 0; }
+.settings-bulletin .a-field input[type="file"] { font-size: 13px; }
+.settings-bulletin .a-field small, .settings-bulletin .detail-grid dt { font-size: 13px; }
+.settings-bulletin .a-table-wrap { border-inline: 0; border-radius: 0; }
+.settings-bulletin .a-table { font-size: 14px; }
+.settings-bulletin .user-name-actions > :is(a,strong) { min-width: 118px; }
+.settings-bulletin .a-table th { background: var(--a-bg); padding: 13px 12px; color: #334b5e; }
+.settings-bulletin .a-table td { padding: 13px 12px; border-color: var(--a-line); }
+.settings-bulletin .a-table tr:hover td { background: #f8fafb; }
+.settings-bulletin .a-status { font-size: 12px; font-weight: 550; padding: 3px 7px; }
+.settings-bulletin .a-status.ACTIVE { color: #10613c; }
+.settings-bulletin .a-status.ON_LEAVE { color: #80520e; }
+.settings-bulletin .a-form fieldset,
+.settings-bulletin .content-form fieldset,
+.settings-bulletin .brand-detail > *,
+.settings-bulletin .user-detail-heading > div { min-width: 0; }
+.settings-bulletin .user-detail-heading > div:not(.avatar-initials),
+.settings-bulletin .a-secret code { overflow-wrap: anywhere; }
+.settings-bulletin .a-form > fieldset, .settings-bulletin .content-form > fieldset { margin-inline: 0; }
+.settings-bulletin .admin-main { min-width: 0; }
+
+@media (min-width: 721px) and (max-width: 1023px) {
+  .settings-bulletin { --edge: 22px; --side: 185px; }
+  .settings-bulletin .admin-nav { padding-inline: 10px; }
+  .settings-bulletin .admin-nav :is(a, summary) { font-size: 14px; }
+  .settings-bulletin .admin-stat { padding: 16px; }
+  .settings-bulletin .admin-stat span { font-size: 14px; }
+  .settings-bulletin .detail-grid, .settings-bulletin .brand-gallery { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+@media (max-width: 720px) {
+  .settings-bulletin {
+    --edge: clamp(13px, 5.1vw, 20px);
+    --paper: #fffefa;
+    --text-primary: #132940;
+    --a-muted: #424b53;
+    --a-line: #dfdbd0;
+    --a-bg: #f5f2eb;
+    --a-blue: #885528;
+  }
+  .settings-bulletin .admin-main { margin: 0; }
+  .settings-bulletin .admin-nav {
+    width: 100%;
+    gap: 4px;
+    padding: 7px 10px;
+    overscroll-behavior-inline: contain;
+    scrollbar-color: #61768b var(--a-navy);
+  }
+  .settings-bulletin .admin-nav :is(a, summary) {
+    font-size: 14px;
+    white-space: nowrap;
+    padding: 12px 10px;
+  }
+  .settings-bulletin .admin-nav :is(.admin-brand, small) { display: none; }
+  .settings-bulletin .admin-nav details { flex: none; }
+  .settings-bulletin .admin-nav a.current { box-shadow: inset 0 -2px #c0d1df; }
+  .settings-bulletin .admin-nav > a[href="/"] {
+    display: block;
+    padding-top: 12px;
+    border: 0;
+    border-left: 1px solid #ffffff30;
+    margin: 0;
+  }
+  .settings-bulletin .admin-header {
+    min-height: 58px;
+    padding: 8px var(--edge);
+    gap: 12px;
+    height: auto;
+    background: var(--a-navy);
+    border: 0;
+    color: #f7f9fb;
+    font-size: 14px;
+    flex-wrap: nowrap;
+  }
+  .settings-bulletin .admin-nav + .admin-main .admin-header {
+    background: var(--paper);
+    border-bottom: 1px solid var(--a-line);
+    color: var(--a-muted);
+  }
+  .settings-bulletin .admin-header :is(b, .account-trigger),
+  .settings-bulletin .admin-header > a { color: inherit; }
+  .settings-bulletin .admin-header .account-trigger {
+    font-size: 14px;
+    border: 0;
+    background: transparent;
+    padding: 6px 0;
+    max-width: 40vw;
+    min-height: 42px;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+  .settings-bulletin .account-dropdown { color: var(--text-primary); }
+  .settings-bulletin .account-dropdown :is(a,button) { min-height: 44px; }
+  .settings-bulletin .admin-content { padding: 20px var(--edge) 30px; }
+  .settings-bulletin .admin-heading {
+    margin-bottom: 0;
+    border-bottom: 2px solid var(--text-primary);
+    padding-bottom: 17px;
+  }
+  .settings-bulletin .admin-heading + :is(.a-card,.admin-stat-grid),
+  .settings-bulletin .admin-heading + .a-form > .a-card:first-child { border-top: 0; }
+  .settings-bulletin .admin-heading + .a-filters { margin-top: 16px; }
+  .settings-bulletin .a-filters { gap: 10px; }
+  .settings-bulletin .admin-heading .a-actions { gap: 8px; }
+  .settings-bulletin .admin-heading .a-actions > * { flex: 1 1 119px; padding: 8px; }
+  .settings-bulletin h1 { font-size: 29px; letter-spacing: -.9px; }
+  .settings-bulletin .eyebrow { font-size: 11px; letter-spacing: 1.3px; }
+  .settings-bulletin .admin-stat-grid {
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    border-color: var(--a-line);
+    margin-bottom: 20px;
+  }
+  .settings-bulletin .admin-stat-grid .admin-stat {
+    background: transparent;
+    padding: 15px 3px;
+    gap: 3px;
+    text-align: center;
+  }
+  .settings-bulletin .admin-stat span { font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+  .settings-bulletin .admin-stat strong { order: -1; font: 550 22px/1.15 var(--type); }
+  .settings-bulletin .a-card { padding-block: 17px; margin-bottom: 0; }
+  .settings-bulletin .a-card h2 { margin-bottom: 12px; }
+  .settings-bulletin :is(.a-field, .a-filters) :is(input, select, textarea) {
+    border-color: #ccc7b9;
+    font-size: 16px;
+  }
+  .settings-bulletin .a-form .form-grid { gap: 16px; }
+  .settings-bulletin .permission-grid fieldset { padding: 10px; margin-inline: 0; }
+  .settings-bulletin .a-button:not(.account-action) { border-color: #c8b293; color: #77461d; }
+  .settings-bulletin .a-button, .settings-bulletin .a-primary { min-height: 44px; }
+  .settings-bulletin .a-table td, .settings-bulletin .a-table th { padding: 12px 10px; }
+  .settings-bulletin .a-table-wrap { background: var(--paper); }
+  .settings-bulletin .a-card.a-table-wrap { padding-block: 0; }
+  .settings-bulletin .a-table { font-size: 13.5px; }
+  .settings-bulletin .a-table .user-name-actions > * { overflow-wrap: anywhere; }
+  .settings-bulletin .admin-modal { padding: 18px; }
+  .settings-bulletin .admin-modal h2 { padding-right: 24px; }
+}
+
+@media (min-width: 380px) and (max-width: 720px) {
+  .settings-bulletin .a-filters > select { flex: 1 1 calc(50% - 5px); padding-inline: 7px; }
+  .settings-bulletin .a-filters > input:first-child { flex-basis: 100%; }
+}
+
+.settings-bulletin .settings-home {color:inherit;text-underline-offset:3px}
+.settings-bulletin .settings-home:hover {color:var(--a-blue)}

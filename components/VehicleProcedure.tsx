@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {ArrowRight, CalendarDays, ClipboardCheck, CreditCard, Gauge, History, Info, TriangleAlert} from 'lucide-react';
-import type {ContentRow} from '@/lib/content-shared';
+import {contentDate,type ContentRow} from '@/lib/content-shared';
 import {parseVehicleProcedure} from '@/lib/vehicle-procedure';
 import styles from './VehicleProcedure.module.css';
 
@@ -26,6 +26,7 @@ export function ProcedureCard({row,compact=false}:{row:ContentRow;compact?:boole
     </div>
     <div className={styles.teaser}>
       <DateLine row={row}/>
+      <div className={styles.phoneMeta}><b>WindyCar</b> · Rezervasyon · {contentDate(row.publish_at)}</div>
       <h2>{row.title}</h2>
       <p>{row.summary}</p>
       <span className={styles.go}>Duyuruyu oku <ArrowRight size={16} aria-hidden/></span>

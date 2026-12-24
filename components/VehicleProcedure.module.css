@@ -216,3 +216,44 @@
     }
   }
 }
+
+.phoneMeta {display:none}
+:global(.portal-inner.bulletin) :global(.content-cards) .card {
+  background:transparent; border:0; border-radius:0;grid-template-columns:minmax(176px,25%) minmax(0,1fr);
+  gap:var(--gap);align-items:center;color:var(--ink)
+}
+:global(.portal-inner.bulletin) .art {background:none;padding:0 24px 0 0;gap:14px;justify-content:center;border-right:1px solid var(--line)}
+:global(.portal-inner.bulletin) .art .logo {width:min(152px,100%);height:auto;padding:0;border-radius:0;background:transparent}
+:global(.portal-inner.bulletin) .art>span {font:470 17px/1.28 var(--body);color:var(--muted);letter-spacing:0}
+:global(.portal-inner.bulletin) .art>svg {display:none}
+:global(.portal-inner.bulletin) .teaser {padding:0}
+:global(.portal-inner.bulletin) .meta b {color:#80532d;background:none;border-radius:0;padding:0;font-size:14px}
+:global(.portal-inner.bulletin) .teaser h2 {font:550 clamp(22px,2vw,31px)/1.2 var(--type);margin:9px 0;letter-spacing:-.65px}
+:global(.portal-inner.bulletin) .teaser p {font-size:16px;line-height:1.52;color:var(--text-secondary);max-width:75ch}
+:global(.portal-inner.bulletin) .go {color:var(--accent);font-size:15px;margin-top:12px}
+:global(.portal-inner.bulletin) .memo .conditions {border-color:var(--line)}
+:global(.portal-inner.bulletin) .memo .rule i {background:none;color:var(--muted);width:25px;height:28px}
+:global(.portal-inner.bulletin) .memo .rule h3 {margin:0 0 4px;font:600 16px/1.35 var(--body)}
+:global(.portal-inner.bulletin) .memo .rule p {font-size:15px;line-height:1.45}
+:global(.portal-inner.bulletin) .memo .limits table,
+:global(.portal-inner.bulletin) .memo .group,
+:global(.portal-inner.bulletin) .memo .warning {border-radius:1px}
+:global(.portal-inner.bulletin) .memo .groupTitle {background:#f3f5f6;border-color:var(--ink);color:var(--ink);border-width:2px;font-size:14px}
+:global(.portal-inner.bulletin) .memo .groupTitle h3 {font-size:16px;margin:0}
+:global(.portal-inner.bulletin) .memo .group dl>div {font-size:14px}
+:global(.portal-inner.bulletin) .memo .warning {background:#faf5ec;border-left:3px solid #8e592b}
+:global(.portal-inner.bulletin) .memo .warning p {color:#654923}
+:global(.portal-inner.bulletin) .memo p.note {font-size:14px}
+@media(max-width:1023px){
+  :global(.bulletin) .card.card {display:block;background:none;color:var(--ink);border:0;border-radius:0;overflow:visible;container-type:normal}
+  :global(.bulletin) .card .art,:global(.bulletin) .card .meta {display:none}
+  :global(.bulletin) .card .phoneMeta {display:block;color:var(--muted);font:400 13.5px/1.4 var(--body);word-spacing:2px}
+  :global(.bulletin) .phoneMeta b {font-weight:600;color:var(--text-secondary)}
+  :global(.bulletin) .card .teaser {padding:0}
+  :global(.bulletin) .card .teaser h2 {font:555 24px/1.16 var(--type);margin:7px 0;letter-spacing:-.7px;text-wrap:balance}
+  :global(.bulletin) .card .teaser p {font:400 16px/1.46 var(--body);text-wrap:pretty;color:var(--text-secondary)}
+  :global(.bulletin) .card .go {font:600 14px/1.45 var(--body);margin-top:12px;gap:8px;color:var(--accent)}
+  :global(.portal-inner.bulletin) .mast .logo {width:100px}
+  :global(.portal-inner.bulletin) .memo .meta {gap:6px}
+  :global(.portal-inner.bulletin) .limits :is(th,td) {padding:11px 8px}
+}
