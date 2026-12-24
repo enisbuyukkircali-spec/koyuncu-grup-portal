@@ -154,14 +154,25 @@ async function readVerified(source:Source, name:string, entry:FileEntry, revisio
   return data;
 }
 
-// Keep the original report and its relative URLs. Replace only its standalone login and offline UI.
+// Native "Save as PDF" uses the print layout, independently of in-app downloads.
+// Hide the report even if its section is still mounted while viewing NPS.
+const officePrintStyle = `<style media="print">
+  #gidisatPage, body[data-page=gidisat] > * { display:none !important }
+  body[data-page=gidisat]::before {
+    display:block;
+    content:"Gidişat Tablosu yalnızca ekranda görüntülenebilir.";
+  }
+</style>`;
+
+// Keep the original report and its relative URLs. Replace its standalone login and offline UI.
 function renderShell(html:string, manifest:Manifest, actor:Identity) {
   const label=actor.username.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   if(!html.includes('src="./pwa.mjs"')||!html.includes('id="accountLogout"')||!html.includes('<head>'))throw Error('Unrecognized shell');
   const links=portalMenu.filter(({id})=>can(actor,id)).map(({name})=>({name,href:portalMenuPaths[name]}));
   const displayName=[actor.first_name,actor.last_name].filter(Boolean).join(' ').trim();
   const navigation='<meta name="kp-portal-links" content="'+encodeURIComponent(JSON.stringify(links))+'">'+
-    '<meta name="kp-actor" content="'+encodeURIComponent(displayName)+'">';
+    '<meta name="kp-actor" content="'+encodeURIComponent(displayName)+'">'+
+    (officeOnly(actor)?officePrintStyle:'');
   const updated=html.replace('<head>','<head><base href="/windyhub/"><meta name="windyhub-revision" content="'+manifest.revision+'"><meta name="windyhub-subject" content="'+encodeURIComponent(reportSubject(actor))+'">'+navigation)
     .replace(/<link rel="manifest"[^>]*>/g,'')
     .replaceAll('href="/assets/','href="/windyhub/assets/')
@@ -208,7 +219,16 @@ export async function serveWindyHub(actor:Identity|null, parts:string[], release
       if(data.code!==actor.windyHubOffice||!officeMatches(data.code,data.gidisat?.office)||data.gidisat?.defaultCutoff!==manifest.cutoff)
         throw Error('Office report does not match assignment');
     }
-    if(home)return reply(200,renderShell(bytes.toString('utf8'),manifest,actor),'text/html; charset=utf-8');
+    if(home){
+      const page=reply(200,renderShell(bytes.toString('utf8'),manifest,actor),'text/html; charset=utf-8');
+      if(limited){
+        // The office allowlist excludes all export modules. Also deny downloads
+        // generated in this document, including client-side blobs.
+        page.headers.set('Content-Security-Policy',privateHeaders['Content-Security-Policy']+
+          '; sandbox allow-same-origin allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox');
+      }
+      return page;
+    }
     return reply(200,bytes,mime[ext]);
   }catch{
     return home?errorPage(503,'Rapor şu anda açılamıyor','Lütfen birkaç dakika sonra tekrar deneyin.'):

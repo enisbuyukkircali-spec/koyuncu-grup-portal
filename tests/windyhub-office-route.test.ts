@@ -116,6 +116,30 @@ test('direct access to full reports and internal office files stays closed even 
  assert.equal(await (await serveWindyHub(full,['data.json'],dir)).text(),secret);
 });
 
+test('office Gidişat is screen-only, while full access retains Excel and PDF export',async t=>{
+ const dir=await fixture(t);
+ for(const actor of [ist,adb,{...ist,roles:['MANAGER','SUPER_ADMIN']}]){
+  const page=await serveWindyHub(actor,[],dir);
+  assert.equal(page.status,200);
+  const policy=page.headers.get('content-security-policy')!;
+  assert.match(policy,/; sandbox /);
+  assert.doesNotMatch(policy,/allow-downloads/);
+  assert.match(policy,/worker-src 'none'/);
+  const html=await page.text();
+  assert.match(html,/<style media="print">\s*#gidisatPage,[^{}]*\{ display:none !important/);
+  assert.doesNotMatch(html,/gExcelDownload|gPdfDownload|#npsPage/);
+  for(const asset of ['gidisat.mjs','gidisat-export.mjs','excel-logo.mjs','vendor/pdf-lib.mjs',
+    'gidisat.pdf','gidisat.xlsx','gidisat.xls','gidisat.csv']){
+   assert.equal((await serveWindyHub(actor,asset.split('/'),dir)).status,403,asset);
+  }
+ }
+ const page=await serveWindyHub(full,[],dir);
+ assert.equal(page.status,200);
+ assert.doesNotMatch(page.headers.get('content-security-policy')!,/sandbox/);
+ assert.doesNotMatch(await page.text(),/yalnızca ekranda görüntülenebilir/);
+ assert.equal((await serveWindyHub(full,['gidisat-export.mjs'],dir)).status,200);
+});
+
 test('a wrong code, branch name, cutoff or corrupt entry never returns another branch or a full fallback',async t=>{
  for(const invalid of [istanbul,{...izmir,gidisat:istanbul.gidisat},
    {...izmir,gidisat:{...izmir.gidisat,defaultCutoff:'2026-12-22'}}]){
