@@ -5,6 +5,14 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { AgendaData, AgendaItem, agendaForDay, localTime } from '@/lib/meeting-shared';
 import { holidayOn, holidayHours, publicHolidays, type PublicHoliday } from '@/lib/public-holidays';
+import {
+  firstVisibleDay,
+  observanceDates,
+  observances,
+  observancesInMonth,
+  observancesOn,
+  type Observance,
+} from '@/lib/observances';
 import './agenda-holidays.css';
 
 const weekdays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -18,15 +26,72 @@ const dateLabel = (date: string) =>
     timeZone: 'UTC',
   });
 
-function holidayAttributes(date: string, label: string) {
+function dayAttributes(date: string, label: string) {
   const day = holidayOn(date);
-  if (!day) return { 'aria-label': label };
-  const description = [...day.names, holidayHours(day)].join(' · ');
+  const special = observancesOn(date);
+  const description = [
+    ...(day ? [...day.names, holidayHours(day)] : []),
+    ...special.map((item) =>
+      item.start === item.end ? item.name : item.name + ' (' + observanceDates(item) + ')',
+    ),
+  ].join(' · ');
   return {
-    'aria-label': label + ' · ' + description,
-    'data-holiday': day.duration,
-    title: description,
+    'aria-label': description ? label + ' · ' + description : label,
+    'data-holiday': day?.duration,
+    'data-observance': special.length || undefined,
+    title: description || undefined,
   };
+}
+
+function ObservanceEntry({ date, items }: { date: string; items: Observance[] }) {
+  return (
+    <div className="observance-entry">
+      <time dateTime={date}>
+        {dateLabel(date)} · {items.length === 1 ? 'Özel gün' : 'Özel günler'}
+      </time>
+      {items.map((item) => (
+        <div key={item.code} data-code={item.code}>
+          <strong>{item.name}</strong>
+          {item.start !== item.end && <small>{observanceDates(item)}</small>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ObservanceList({
+  items,
+  selected,
+  onSelect,
+}: {
+  items: Observance[];
+  selected: string;
+  onSelect: (date: string) => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <div className="observance-list">
+      <h2 className="holiday-caption">Bu ayın özel günleri ve haftaları</h2>
+      <div>
+        {items.map((item) => {
+          const current = item.start <= selected && selected <= item.end;
+          return (
+            <button
+              key={item.code}
+              type="button"
+              data-code={item.code}
+              aria-current={current ? 'date' : undefined}
+              onClick={() => onSelect(current ? selected : firstVisibleDay(item, selected.slice(0, 7)))}
+            >
+              <span>{observanceDates(item)}</span>
+              <strong>{item.name}</strong>
+              <ChevronRight size={14} aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function HolidayEntry({ day }: { day: PublicHoliday }) {
@@ -78,6 +143,23 @@ export default function Agenda({ initial, compact = false }: { initial: AgendaDa
   const key = compact ? selected : month;
   const calendarHref = selected === initial.date ? '/calendar' : '/calendar?date=' + selected;
   const loaded = useRef(key);
+  const details = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (details.current) details.current.scrollTop = 0;
+  }, [selected]);
+
+  function revealDate(date: string) {
+    setSelected(date);
+    requestAnimationFrame(() => {
+      const panel = details.current;
+      if (!panel) return;
+      panel.scrollTop = 0;
+      panel.focus({ preventScroll: true });
+      const top = panel.getBoundingClientRect().top;
+      if (top < 70 || top > window.innerHeight - 160) panel.scrollIntoView({ block: 'start' });
+    });
+  }
 
   useEffect(() => {
     setError('');
@@ -111,6 +193,12 @@ export default function Agenda({ initial, compact = false }: { initial: AgendaDa
   const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   const rows = agendaForDay(data.rows, selected, data.timezone);
   const holiday = holidayOn(selected);
+  const special = observancesOn(selected);
+  const specialMonth = compact ? [] : observancesInMonth(month);
+  const upcoming =
+    compact && !rows.length && !holiday && !special.length && !error && !loading
+      ? observances.find((item) => item.start > selected)
+      : undefined;
   const inMonth = publicHolidays.filter((d) => d.date.startsWith(month + '-') && d.date !== selected);
   const next = publicHolidays.find((d) => d.date > selected);
   const showNext = !holiday && (compact ? !rows.length : !inMonth.length);
@@ -146,7 +234,7 @@ export default function Agenda({ initial, compact = false }: { initial: AgendaDa
           return (
             <button
               key={name}
-              {...holidayAttributes(day, label)}
+              {...dayAttributes(day, label)}
               onClick={() => setSelected(day)}
               aria-pressed={selected === day}
             >
@@ -233,7 +321,7 @@ export default function Agenda({ initial, compact = false }: { initial: AgendaDa
               return (
                 <button
                   key={day}
-                  {...holidayAttributes(day, label)}
+                  {...dayAttributes(day, label)}
                   aria-pressed={selected === day}
                   className={selected === day ? 'selected' : ''}
                   onClick={() => setSelected(day)}
@@ -244,15 +332,21 @@ export default function Agenda({ initial, compact = false }: { initial: AgendaDa
               );
             })}
           </div>
-          {!compact && (holiday || inMonth.length > 0) && (
+          {!compact && (holiday || inMonth.length > 0 || specialMonth.length > 0) && (
             <div className="holiday-key">
-              <span data-mark="full">Resmî tatil</span>
-              <span data-mark="half">Yarım gün</span>
+              {(holiday || inMonth.length > 0) && (
+                <>
+                  <span data-mark="full">Resmî tatil</span>
+                  <span data-mark="half">Yarım gün</span>
+                </>
+              )}
+              {specialMonth.length > 0 && <span data-mark="special">Özel gün</span>}
             </div>
           )}
         </div>
-        <div className="meetings" aria-live="polite" aria-busy={loading}>
+        <div ref={details} tabIndex={-1} className="meetings" aria-live="polite" aria-busy={loading}>
           {holiday && <HolidayEntry day={holiday} />}
+          {special.length > 0 && <ObservanceEntry date={selected} items={special} />}
           {error ? (
             <p role="alert">{error}</p>
           ) : loading ? (
@@ -261,8 +355,17 @@ export default function Agenda({ initial, compact = false }: { initial: AgendaDa
             </p>
           ) : rows.length ? (
             rows.map(item)
+          ) : upcoming ? (
+            <button className="next-observance" type="button" onClick={() => setSelected(upcoming.start)}>
+              <span>Sıradaki özel gün · {dateLabel(upcoming.start)}</span>
+              {observancesOn(upcoming.start).map((item) => (
+                <strong key={item.code}>{item.name}</strong>
+              ))}
+              <ChevronRight size={14} aria-hidden />
+            </button>
           ) : (
-            !holiday && (
+            !holiday &&
+            !special.length && (
               <p className="empty-agenda">
                 {selected.split('-').reverse().join('.')}
                 <br />
@@ -274,15 +377,22 @@ export default function Agenda({ initial, compact = false }: { initial: AgendaDa
           {!compact && inMonth.length > 0 ? (
             <HolidayLinks
               days={inMonth}
-              onSelect={setSelected}
+              onSelect={revealDate}
               label={holiday ? 'Bu ayın diğer resmî tatilleri' : 'Bu ayın resmî tatilleri'}
             />
           ) : (
             showNext &&
-            next && <HolidayLinks days={[next]} onSelect={setSelected} label="Sıradaki resmî tatil" />
+            next && (
+              <HolidayLinks
+                days={[next]}
+                onSelect={compact ? setSelected : revealDate}
+                label="Sıradaki resmî tatil"
+              />
+            )
           )}
         </div>
       </div>
+      {!compact && <ObservanceList items={specialMonth} selected={selected} onSelect={revealDate} />}
     </section>
   );
 }

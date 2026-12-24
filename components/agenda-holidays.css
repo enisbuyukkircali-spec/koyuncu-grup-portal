@@ -86,3 +86,56 @@
   .bulletin .calendar-page .holiday-links button {grid-template-columns:90px minmax(0,1fr) 14px}
   .bulletin .calendar-page .calendar-days [data-holiday]::after {top:3px;right:3px;height:6px;width:6px}
 }
+
+/* A teal dash is independent of the public-holiday marker and meeting count. */
+.bulletin :is(.calendar-page,.panel.agenda) {--special:#176a63;--special-paper:#eef6f3}
+.bulletin :is(.calendar-days,.week-days) button[data-observance] {position:relative}
+.bulletin :is(.calendar-days,.week-days) button[data-observance]::before,
+.bulletin .holiday-key span[data-mark=special]::before {
+  content:""; height:3px; width:12px; border-radius:1px; background:var(--special); border:0;
+}
+.bulletin :is(.calendar-days,.week-days) button[data-observance]::before {
+  position:absolute; top:6px; left:5px;
+}
+.bulletin .agenda .calendar-days button[data-observance]::before {width:8px; height:2px; top:2px;left:2px}
+.bulletin :is(.calendar-days,.week-days) button[aria-pressed=true][data-observance]::before {background:#a3e1d5}
+.bulletin .meetings {scroll-margin-top:85px}
+.bulletin .meetings:focus-visible {outline:2px solid var(--special);outline-offset:2px}
+.bulletin .observance-entry {
+  background:var(--special-paper);border-left:3px solid var(--special);color:var(--special);
+  display:grid;gap:5px;margin-bottom:12px;padding:12px 15px;
+  overflow-wrap:anywhere;font:540 14px/1.35 var(--body);
+}
+.bulletin .observance-entry strong {display:block;font:560 18px/1.28 var(--type);color:var(--ink);letter-spacing:-.25px}
+.bulletin .observance-entry small {font:450 14px/1.4 var(--body);color:var(--text-secondary)}
+.bulletin .agenda .observance-entry {padding:8px 10px;gap:4px;margin-bottom:6px}
+.bulletin .agenda .observance-entry strong {font-size:16px}
+.bulletin .agenda .holiday-entry + .observance-entry {margin-top:6px}
+.bulletin .agenda .next-observance {
+  display:grid;grid-template-columns:minmax(0,1fr) 14px;align-items:center;gap:3px 7px;
+  font:450 14px/1.3 var(--body);text-align:left;color:var(--ink);width:100%;padding:3px 0;
+  background:none;
+}
+.bulletin .next-observance span {color:var(--special);font-size:13px;grid-column:1/-1}
+.bulletin .next-observance strong {grid-column:1;font-weight:540;overflow-wrap:anywhere}
+.bulletin .next-observance svg {grid-row:2;grid-column:2}
+.bulletin .observance-list {margin-top:25px;border-top:2px solid var(--ink);padding-top:16px}
+.bulletin .observance-list .holiday-caption {margin:0 0 14px}
+.bulletin .observance-list > div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--gap)}
+.bulletin .observance-list button {
+  background:transparent;color:var(--ink);border-top:1px solid var(--line);min-height:48px;text-align:left;
+  display:grid;grid-template-columns:100px minmax(0,1fr) 14px;gap:10px;padding:10px 5px;align-items:center;
+  font:400 15px/1.35 var(--body);overflow-wrap:anywhere;
+}
+.bulletin .observance-list button span {color:var(--special);font:550 14px/1.3 var(--body)}
+.bulletin .observance-list button strong {font-weight:520}
+.bulletin .observance-list button[aria-current=date] {background:var(--special-paper)}
+.bulletin :is(.next-observance,.observance-list button):hover strong {text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1080px) {
+  .bulletin .observance-list > div {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px) {
+  .bulletin .observance-list button {grid-template-columns:80px minmax(0,1fr) 12px;padding-inline:1px}
+  .bulletin .holiday-key {column-gap:12px;row-gap:5px;font-size:13px}
+  .bulletin :is(.calendar-days,.week-days) button[data-observance]::before {width:8px;top:3px;left:3px}
+}
