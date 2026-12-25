@@ -74,9 +74,25 @@
     border: 0;
     justify-content: flex-start;
     margin: 0 0 9px;
-    padding-left: 23px;
+    padding: 0 23px;
+    position: relative;
+    overflow: hidden;
+  }
+  .portal.bulletin .sidebar .logo::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -9px;
+    transform: translateY(-50%);
+    width: clamp(74px, calc(100% - 119px), 92px);
+    aspect-ratio: 1;
+    background: url("../app/icon.svg") center / contain no-repeat;
+    filter: brightness(0) invert(1);
+    opacity: .1;
+    pointer-events: none;
   }
   .portal.bulletin .sidebar .logo .group-wordmark {
+    z-index: 1;
     width: 96px;
     opacity: .92;
   }
