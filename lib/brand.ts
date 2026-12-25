@@ -58,6 +58,25 @@ export async function saveSignatureTemplate(a:Identity,payload:unknown){
  });
 }
 
+// The directory and the signature editor must resolve the same active template.
+const signatureFrom = `
+   FROM users u
+   LEFT JOIN companies c ON c.id=u.company_id
+   LEFT JOIN job_titles j ON j.id=u.job_title_id
+   LEFT JOIN LATERAL(SELECT * FROM email_signature_templates
+       WHERE active AND (company_id=u.company_id OR company_id IS NULL)
+       ORDER BY (company_id IS NOT NULL) DESC LIMIT 1)t ON true
+   WHERE u.id=$1 AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL`;
+
+export async function ownSignatureBrand(a:Identity) {
+  brandPermit(a,'email_signature.use');
+  const {rows} = await database().query<{company:string|null}>(`
+    SELECT CASE WHEN t.company_id IS NULL THEN NULL ELSE c.name END AS company
+    ${signatureFrom} AND t.id IS NOT NULL`, [a.id]);
+  // NULL identifies the group default. No row means no active template.
+  return rows[0]?.company;
+}
+
 export async function ownSignature(a:Identity){
  brandPermit(a,'email_signature.use');
  const row=(await database().query<BrandRow>(`
@@ -65,13 +84,7 @@ export async function ownSignature(a:Identity){
           u.phone,u.extension,j.name AS job_title,c.name AS company,coalesce(t.logo,c.logo) AS logo,
           t.name AS template_name,t.corporate_text,t.website,t.legal_footer,
           CASE WHEN t.company_id=u.company_id THEN t.id END AS company_template_id
-   FROM users u
-   LEFT JOIN companies c ON c.id=u.company_id
-   LEFT JOIN job_titles j ON j.id=u.job_title_id
-   LEFT JOIN LATERAL(SELECT * FROM email_signature_templates
-       WHERE active AND (company_id=u.company_id OR company_id IS NULL)
-       ORDER BY (company_id IS NOT NULL) DESC LIMIT 1)t ON true
-   WHERE u.id=$1 AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL`,[a.id])).rows[0];
+   ${signatureFrom}`,[a.id])).rows[0];
  if(!row)throw new AppError(401,'Yeniden giriş yapın.');
  if(!row.template_name)throw new AppError(404,'Henüz aktif imza şablonu bulunmuyor.');
  const {company_template_id,...profile}=row;

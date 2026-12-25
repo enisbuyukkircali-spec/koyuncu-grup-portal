@@ -9,6 +9,7 @@ import {seed} from '../lib/seed';
 import {identityFor} from '../lib/auth-core';
 import {can} from '../lib/permissions';
 import * as b from '../lib/brand';
+import {corporateMaterials} from '../lib/corporate-materials';
 import {validateBrandFile} from '../lib/brand-files';
 import {windyCarOutlook} from '../lib/windycar-outlook';
 import {signatureMarkup,windyCarPreset} from '../lib/brand-shared';
@@ -120,6 +121,41 @@ test('Phase 2A-9 brand center and signature integration',async t=>{
    await b.saveSignatureTemplate(editor,{name:'Custom',company_id:company,active:true});
    assert.equal((await b.ownSignature(emp)).profile.template_name,'Custom');
    assert.deepEqual(await b.ownSignature(other),baseline);
+ });
+ await t.test('corporate materials group published links by brand and respect the viewer’s permissions',async()=>{
+   await db.query("UPDATE companies SET name='Hyundai Hunko Maltepe' WHERE id=$1",[company2]);
+   const categories=(await b.brandOptions(emp)).categories;
+   async function add(name:string,title:string,company_id:string|null,audience_all:boolean){
+     const category_id=categories.find((c:{name:string})=>c.name===name).id;
+     return b.saveAsset(editor,{meta:meta(title,{category_id,company_id,audience_all}),file:file()});
+   }
+   const letter=await add('Antetli Kağıt & Doküman Şablonları','Yazışma örneği',company,false);
+   const logo=await add('Koyuncu Grup Logoları','Grup logosu',null,true);
+   const deck=await add('PowerPoint Şablonları','Tanıtım',company2,true);
+   const href=(id:string)=>'/brand-center/'+id;
+   assert.ok(!JSON.stringify(await corporateMaterials(emp)).includes(href(letter.id)));
+   for(const item of [letter,logo,deck])await b.assetAction(editor,item.id,{action:'current',version_id:item.versionId});
+
+   const mine=await corporateMaterials(emp),theirs=await corporateMaterials(other);
+   const brands=['Koyuncu Grup','Hyundai Hunko (İstanbul)','Hyundai Hunko (İzmir)','Opel Global','Hunko Sigorta','WindyCar'];
+   assert.deepEqual(mine.map(s=>s.id),['logolar','sunum-konsepti','e-posta-imzasi','antetli-kagit']);
+   for(const section of mine)assert.deepEqual(section.brands.map(b=>b.name),brands);
+   const urls=(catalog:typeof mine,id:string,brand:string)=>catalog.find(s=>s.id===id)!.brands.find(b=>b.name===brand)!.links.map(l=>l.href);
+   assert.ok(urls(mine,'logolar','Koyuncu Grup').includes(href(logo.id)));
+   assert.ok(urls(mine,'sunum-konsepti','Hyundai Hunko (İstanbul)').includes(href(deck.id)));
+   assert.ok(urls(mine,'antetli-kagit','WindyCar').includes(href(letter.id)));
+   assert.ok(!JSON.stringify(theirs).includes(href(letter.id)));
+   assert.deepEqual(urls(mine,'e-posta-imzasi','WindyCar'),['/brand-center/email-signature']);
+   assert.deepEqual(urls(theirs,'e-posta-imzasi','Koyuncu Grup'),['/brand-center/email-signature']);
+   assert.deepEqual(urls(theirs,'e-posta-imzasi','Hyundai Hunko (İstanbul)'),[]);
+   assert.doesNotMatch(JSON.stringify([mine,theirs]),/@example[.]test|file_data|data:image|emp Test|other Test/);
+
+   const without=(permission:string)=>corporateMaterials({...emp,permissions:emp.permissions.filter(p=>p!==permission)});
+   await assert.rejects(()=>without('corporate_communications.view'),{status:403});
+   assert.deepEqual((await without('brand_center.view')).map(s=>s.id),['e-posta-imzasi']);
+   assert.ok(!(await without('email_signature.use')).some(s=>s.id==='e-posta-imzasi'));
+   await b.assetAction(editor,letter.id,{action:'archive'});
+   assert.ok(!JSON.stringify(await corporateMaterials(emp)).includes(href(letter.id)));
  });
  await pg.close();
 });
