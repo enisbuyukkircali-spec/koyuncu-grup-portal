@@ -10,6 +10,7 @@ import {identityFor} from '../lib/auth-core';
 import {can} from '../lib/permissions';
 import * as b from '../lib/brand';
 import {validateBrandFile} from '../lib/brand-files';
+import {windyCarOutlook} from '../lib/windycar-outlook';
 import {signatureMarkup,windyCarPreset} from '../lib/brand-shared';
 import {globalSearch} from '../lib/directory';
 import {dashboardContent} from '../lib/content';
@@ -68,7 +69,35 @@ test('Phase 2A-9 brand center and signature integration',async t=>{
      assert.ok(sig.plain.includes(value));
    }
    assert.equal(sig.html.match(/<img /g)?.length,9);
+   assert.equal(sig.html.match(/<table /g)?.length,1);
+   assert.doesNotMatch(sig.html,/table-layout:fixed|vertical-align:baseline/);
+   assert.equal(sig.html.match(/box-sizing:border-box/g)?.length,24);
+   assert.equal(sig.html.match(/<col /g)?.length,9);
+   assert.equal(sig.html.match(/<tr /g)?.length,4);
+   assert.equal(sig.html.match(/alt="Ödül"/g)?.length,4);
+   assert.equal(sig.html.match(/class="award"/g)?.length,4);
+   assert.equal(sig.html.match(/class="divider"/g)?.length,4);
+   assert.equal(sig.html.match(/<a href=/g)?.length,8);
+   assert.ok(sig.html.includes('height:78pt'));
+   assert.ok(sig.html.includes('width:498.75pt'));
+   for(const [label,size] of [['Ad Soyad',15],['Ünvan',9],['Adres belirtiniz',10],['Sabit Hat',10],['mailadresiniz@',10],['LinkedIn',7.5],['Rentalcars',7.5],['Zuzuche',7.5],['Discover Cars',7.5],['EconomyBookings',7.5]] as const) {
+     const span=sig.html.split('<span style="').find(part=>part.split('</span>')[0].includes('>'+label));
+     assert.ok(span?.startsWith('font-family:Aptos,') && span.split('">')[0].includes('font-size:'+size+'pt;'),label);
+   }
+   for(const h of ['9.75','10.5','12.75','13.1']){
+     assert.ok(sig.html.includes('line-height:'+h+'pt;mso-line-height-rule:exactly;'));
+   }
    assert.ok(sig.html.includes('href="mailto:mailadresiniz@windycar.com.tr"'));
+   const message=windyCarOutlook(sig.html);
+   assert.match(message,/^X-Unsent: 1\r\n/);
+   assert.doesNotMatch(message,/^(From|To|Cc|Bcc|Reply-To):/im);
+   assert.equal(message.match(/^Content-ID: /gm)?.length,6);
+   const body=Buffer.from(message.split('Content-Transfer-Encoding: base64\r\n\r\n')[1].split('--')[0],'base64').toString('utf8');
+   const sources=[...body.matchAll(/src="cid:([^"]+)"/g)];
+   assert.equal(sources.length,9);
+   for(const [,cid] of sources)assert.ok(message.includes('Content-ID: <'+cid+'>'));
+   assert.doesNotMatch(body,/data:image|undefined/);
+   assert.ok(body.includes('mailadresiniz@windycar.com.tr'));
    assert.doesNotMatch(JSON.stringify(sig),/emp@example\.test|emp Test|Tarihi belirtiniz|Girne Mah\.|Mobil \| Sabit Hat/);
    await assert.rejects(()=>b.ownSignature({...emp,permissions:emp.permissions.filter(p=>p!=='email_signature.use')}),{status:403});
    await b.saveSignatureTemplate(editor,{...preset,active:false});

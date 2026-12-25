@@ -1,7 +1,8 @@
 'use client';
 
 import {useRef,useState} from 'react';
-import {Copy,X} from 'lucide-react';
+import {Copy,Download,X} from 'lucide-react';
+import {windyCarOutlook} from '../lib/windycar-outlook';
 import s from './WindyCarSignature.module.css';
 
 type Props = {html:string; plain:string};
@@ -34,20 +35,22 @@ async function copySignature({html,plain}:Props) {
 export default function WindyCarSignature({html,plain}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [status,setStatus]=useState('');
-  const [showText,setShowText]=useState(false);
+  function download(){
+    const blob=new Blob([windyCarOutlook(html)],{type:'message/rfc822'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='WindyCar-Outlook.eml';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
   async function copy(){
-    setShowText(false);
     if(await copySignature({html,plain})){
-      setStatus('Şablon kopyalandı. Yapıştırdıktan sonra örnek alanları doldurun.');
+      setStatus('Şablon kopyalandı. Outlook’ta yapıştırırken “Kaynak Biçimlendirmesini Koru” seçeneğini kullanın.');
       return;
     }
-    try {
-      await navigator.clipboard.writeText(plain);
-      setStatus('Tarayıcı yalnızca düz metni kopyalayabildi. Görseller için imzayı seçip kopyalayın.');
-    } catch {
-      setStatus('Otomatik kopyalama yapılamadı. İmzayı veya aşağıdaki düz metni seçip kopyalayın.');
-      setShowText(true);
-    }
+    setStatus('Biçimli imza kopyalanamadı. Outlook dosyasını indirip imzayı oradan kopyalayın.');
   }
   const signature=<div className={'signature-preview '+s.sample} dangerouslySetInnerHTML={{__html:html}}/>;
   return <>
@@ -58,13 +61,14 @@ export default function WindyCarSignature({html,plain}:Props) {
       <div className={s.actions}>
         <button type="button" className="a-primary" onClick={copy}><Copy size={16} aria-hidden/>İmzayı Kopyala</button>
         <button type="button" className="a-button" onClick={()=>dialog.current?.showModal()}>E-postada Gör</button>
+        <button type="button" className="a-button" onClick={download}><Download size={16} aria-hidden/>Outlook dosyasını indir</button>
       </div>
       <div role="status" className={s.feedback}>{status}</div>
-      {showText&&<label className="a-field"><span>İmza metni</span><textarea readOnly value={plain} onFocus={e=>e.target.select()}/></label>}
     </section>
     <section className={'a-card '+s.guide}>
       <h2>E-posta uygulamanıza ekleme</h2>
-      <p>İmzayı kopyalayıp e-posta uygulamanızın imza alanına yapıştırın. Örnek alanları kendi bilgilerinizle doldurun. Ortak e-posta hesabı kullanıyorsanız ünvan yerine departman adını yazın. E-posta bağlantısını da yeni adresle güncelleyin.</p>
+      <p>İmzayı kopyalayıp e-posta uygulamanızın imza alanına yapıştırın. Outlook’ta “Kaynak Biçimlendirmesini Koru” seçeneğini kullanın. Görünüm değişirse .eml dosyasını Outlook’ta açıp imzayı oradan kopyalayın.</p>
+      <p>Örnek alanları kendi bilgilerinizle doldurun. Ortak hesaplarda ünvan yerine departman adını yazın. E-posta bağlantısını da yeni adresle güncelleyin.</p>
     </section>
     <dialog className={s.dialog} ref={dialog} aria-labelledby="mail-title"
       onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close();}}>
