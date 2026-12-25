@@ -196,6 +196,8 @@
   padding:12px 0;color:var(--copy);text-decoration:none;font-size:17px;line-height:1.35
 }
 .material-row strong {color:var(--ink);font-weight:600}
+.bulletin .portal-page-body .material-row.group-logo {padding-block:14px}
+.material-row .group-wordmark {width:104px;mix-blend-mode:multiply}
 .material-row small {font-size:15px;color:var(--muted);flex:none}
 .material-action,.material-files a {display:inline-flex;align-items:center;gap:8px;font-size:16px;color:var(--accent);font-weight:550}
 .material-action {white-space:nowrap}
@@ -216,6 +218,8 @@
   .material-heading>div {font-size:14px;gap:6px 14px}
   .bulletin .portal-page-body .material-row {font-size:16px;gap:8px;min-height:52px}
   .material-row small {font-size:13px}
+  .bulletin .portal-page-body .material-row.group-logo {padding-block:12px}
+  .material-row .group-wordmark {width:90px}
   .material-action {font-size:15px;gap:5px}
   .material-files {align-items:flex-start;flex-direction:column}
 }

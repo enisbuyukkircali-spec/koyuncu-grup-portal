@@ -70,14 +70,15 @@
     background: var(--nav);
   }
   .portal.bulletin .sidebar .logo {
-    height: 95px;
+    height: 90px;
     border: 0;
     justify-content: flex-start;
-    margin: 0 0 16px 24px;
+    margin: 0 0 9px;
+    padding-left: 23px;
   }
-  .portal.bulletin .sidebar .logo img {
-    width: 129px;
-    height: auto;
+  .portal.bulletin .sidebar .logo .group-wordmark {
+    width: 96px;
+    opacity: .92;
   }
   .portal.bulletin .sidebar nav {
     padding: 0 14px;
@@ -718,9 +719,6 @@
       gap: 10px;
       font-size: 15px;
       padding-inline: 7px;
-    }
-    .portal.bulletin .sidebar .logo {
-      margin-left: 22px;
     }
     .bulletin .header .market-strip {
       gap: 10px;

@@ -1,3 +1,19 @@
+/* Keep the full 1774 × 887 artwork for the catalog. Fit its 1500 × 634
+   printed area into the portal without changing the proportions. */
+.portal .group-wordmark {
+  display:block; position:relative; overflow:hidden;
+  flex:none; aspect-ratio:1500/634; line-height:0;
+}
+.portal .group-wordmark img {
+  display:block; position:absolute; max-width:none; height:auto;
+  width:118.26667%; left:-9.06667%; top:-26.82%;
+}
+.portal.bulletin .sidebar .logo, .portal-header .phone-brand {
+  background:#00152c; isolation:isolate;
+}
+.portal :is(.sidebar .logo, .phone-brand) .group-wordmark {
+  filter:grayscale(1) invert(1) contrast(1.6); mix-blend-mode:screen;
+}
 .portal-header .phone-brand, .portal-header .phone-search {display:none}
 .portal-header .portal-tools, .portal-header .profile-slot {display:contents}
 
@@ -34,12 +50,12 @@
     display:flex;
     grid-area:1/2;
     width:100%;
-    max-width:109px;
-    padding-left:4px;
+    max-width:88px;
+    padding-left:6px;
     align-items:center;
     min-height:44px;
   }
-  .portal-header .phone-brand img {display:block;width:100%;height:auto}
+  .portal-header .phone-brand .group-wordmark {width:78px;opacity:.95}
   .portal-header .phone-search {grid-area:1/3}
   .portal-header .notification-wrap {grid-area:1/4;width:41px}
   .portal-header .notification svg {width:20px;height:20px;stroke-width:1.55}
@@ -110,7 +126,7 @@
   .portal.bulletin>.sidebar.open {transform:none;visibility:visible}
   .portal.bulletin>.scrim {display:block;position:fixed;inset:0;background:#00152c73;z-index:110}
   .portal.bulletin>.sidebar .logo {align-items:center;justify-content:flex-start;padding:0;margin:0 22px 12px;height:78px;border:0}
-  .portal.bulletin>.sidebar .logo img {width:118px;height:auto}
+  .portal.bulletin>.sidebar .logo .group-wordmark {width:110px;opacity:.95}
   .portal.bulletin>.sidebar .mobile-close {
     display:grid;place-items:center;position:absolute;top:17px;right:12px;color:white;width:44px;height:44px
   }

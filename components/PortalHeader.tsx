@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import Image from 'next/image';
+import KoyuncuWordmark from './KoyuncuWordmark';
 import Link from 'next/link';
 import {usePathname} from 'next/navigation';
 import {Menu, Search, X} from 'lucide-react';
@@ -50,7 +50,7 @@ export default function PortalHeader({actor, open, onOpen, initialUnread = 0, ma
         <Menu size={22} strokeWidth={1.5}/>
       </button>
       <Link href="/" className="phone-brand" aria-label="Koyuncu Grup ana sayfa">
-        <Image src="/brand/koyuncu-grup.png" alt="Koyuncu Grup" width={105} height={37}/>
+        <KoyuncuWordmark/>
       </Link>
       <button type="button" className="phone-search" ref={toggle}
         aria-label={expanded ? 'Aramayı kapat' : 'Aramayı aç'}

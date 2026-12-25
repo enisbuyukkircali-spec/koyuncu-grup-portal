@@ -1,14 +1,23 @@
 'use client';
 
 import Link from 'next/link';
+import KoyuncuWordmark, {groupLogoUrl} from '@/components/KoyuncuWordmark';
 import {useSearchParams} from 'next/navigation';
 import {ArrowRight, ChevronDown} from 'lucide-react';
 import type {MaterialSection} from '@/lib/corporate-materials';
 
 type Props = {sections:MaterialSection[]; manageAssets:boolean; manageSignatures:boolean};
 
-function BrandRow({brand}:{brand:MaterialSection['brands'][number]}) {
+function BrandRow({brand,sectionId}:{brand:MaterialSection['brands'][number]; sectionId:string}) {
   const {name,links} = brand;
+  // Published materials take precedence over the built-in portal logo.
+  if (sectionId === 'logolar' && name === 'Koyuncu Grup' && !links.length) return <li>
+    <a className="material-row group-logo" href={groupLogoUrl} download="Koyuncu-Grup.png"
+       aria-label="Koyuncu Grup logosunu indir" title="Koyuncu Grup logosunu indir">
+      <strong>{name}</strong>
+      <KoyuncuWordmark/>
+    </a>
+  </li>;
   if (!links.length) return <li>
     <div className="material-row"><span>{name}</span><small>Henüz eklenmedi</small></div>
   </li>;
@@ -64,7 +73,7 @@ export default function MaterialDirectory({sections,manageAssets,manageSignature
           </div>
         </div>
         <ul className="material-list">
-          {selected.brands.map(brand => <BrandRow key={brand.name} brand={brand}/>)}
+          {selected.brands.map(brand => <BrandRow key={brand.name} brand={brand} sectionId={selected.id}/>)}
         </ul>
       </section>}
     </div>
