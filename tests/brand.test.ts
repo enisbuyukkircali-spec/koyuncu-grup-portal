@@ -26,6 +26,19 @@ test('Phase 2A-9 brand center and signature integration',async t=>{
  const emp=(await identityFor(db,ids.emp))!,other=(await identityFor(db,ids.other))!,editor=(await identityFor(db,ids.editor))!,root=(await identityFor(db,ids.root))!;
  const category=(await b.brandOptions(emp)).categories[0].id;const meta=(title='Koyuncu logo',extra={})=>({title,category_id:category,company_id:null,audience_all:true,description:'Onaylı materyal',usage_note:'Beyaz zeminde kullanın',tags:[],...extra});let asset='',v1='',v2='',scoped='';
  await t.test('employee corporate permission reuses authorized CMS without home permission dependency',async()=>{const a={...emp,permissions:emp.permissions.filter(p=>p!=='portal.home.view')};assert.ok(can(a,'corporate_communications.view'));const d=await dashboardContent(a,true);assert.deepEqual(d.announcements,[]);await assert.rejects(()=>dashboardContent({...a,permissions:[]},true),{status:403});});
+ await t.test('corporate communications only queries upcoming events, home still loads news and announcements',async()=>{
+  const actor={...emp,permissions:[...emp.permissions,'portal.home.view','portal.announcements.view','portal.communications.view','portal.events.view']};
+  queries=[];
+  const corporate=await dashboardContent(actor,true);
+  assert.deepEqual(corporate.news,[]);
+  assert.deepEqual(corporate.announcements,[]);
+  assert.match(queries.join(' '),/FROM events c/);
+  assert.doesNotMatch(queries.join(' '),/FROM (news|announcements) c/);
+  queries=[];
+  await dashboardContent(actor);
+  assert.match(queries.join(' '),/FROM news c/);
+  assert.match(queries.join(' '),/FROM announcements c/);
+ });
  await t.test('eight expandable brand categories and announcement category seeded idempotently',async()=>{assert.equal((await b.brandOptions(emp)).categories.length,8);await pg.exec(await readFile('db/009_brand_center.sql','utf8'));await pg.exec(await readFile('db/006_engagement.sql','utf8'));await pg.exec(await readFile('db/010_notification_v2.sql','utf8'));await pg.exec(await readFile('db/011_ticket_v2.sql','utf8'));assert.equal((await b.brandOptions(emp)).categories.length,8);assert.equal((await db.query("SELECT count(*)::int n FROM announcements_categories WHERE name='İnsan & Organizasyon'")).rows[0].n,1);const c=await b.saveBrandCategory(editor,{name:'Yeni Kategori',active:true});assert.ok((await b.brandOptions(emp)).categories.some((r:any)=>r.id===c.id));});
  await t.test('employee denied admin and upload, editor authorized',async()=>{await assert.rejects(()=>b.assetList(emp,new URLSearchParams(),true),{status:403});await assert.rejects(()=>b.saveAsset(emp,{meta:meta(),file:file()}),{status:403});const r=await b.saveAsset(editor,{meta:meta(),file:file()});asset=r.id;v1=r.versionId!;});
  await t.test('draft hidden from list direct URL download and search',async()=>{assert.equal((await b.assetList(emp)).total,0);await assert.rejects(()=>b.assetDetail(emp,asset),{status:404});await assert.rejects(()=>b.downloadAsset(emp,asset),{status:404});assert.ok(!(await globalSearch(emp,new URLSearchParams('q=logo'))).groups.some(g=>g.kind==='brand'));});

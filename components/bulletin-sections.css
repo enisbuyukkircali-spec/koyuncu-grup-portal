@@ -168,6 +168,13 @@
 .bulletin .portal-page-body .brand-page>.eyebrow {display:none}
 .bulletin .portal-page-body .brand-intro {font-size:17px;margin:-10px 0 25px;color:var(--copy)}
 .bulletin .portal-page-body .brand-access {gap:var(--gap);padding:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin-bottom:28px}
+@media (min-width:901px) {
+  .bulletin .portal-page-body .brand-access:has(>a:nth-child(3)) {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(270px,1fr)}
+}
+@media (max-width:900px) {
+  .bulletin .portal-page-body .brand-access:has(>a:nth-child(3)) {grid-template-columns:1fr;gap:0}
+  .bulletin .portal-page-body .brand-access:has(>a:nth-child(3)) a+a {border-top:1px solid var(--line)}
+}
 .bulletin .portal-page-body .brand-access:empty {display:none}
 .bulletin .portal-page-body .brand-access a {border:0;padding:20px 0;margin:0}
 .bulletin .portal-page-body .brand-access a h2 {font-size:22px;margin-bottom:6px}
