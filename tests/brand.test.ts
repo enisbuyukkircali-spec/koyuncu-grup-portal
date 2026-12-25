@@ -10,7 +10,7 @@ import {identityFor} from '../lib/auth-core';
 import {can} from '../lib/permissions';
 import * as b from '../lib/brand';
 import {validateBrandFile} from '../lib/brand-files';
-import {signatureMarkup} from '../lib/brand-shared';
+import {signatureMarkup,windyCarPreset} from '../lib/brand-shared';
 import {globalSearch} from '../lib/directory';
 import {dashboardContent} from '../lib/content';
 const pdf=Buffer.from('%PDF-1.7\nBrand test\n%%EOF').toString('base64');
@@ -49,5 +49,35 @@ test('Phase 2A-9 brand center and signature integration',async t=>{
  await t.test('employee template administration denied and signature permission respected',async()=>{await assert.rejects(()=>b.signatureTemplates(emp),{status:403});await assert.rejects(()=>b.saveSignatureTemplate(emp,{name:'No'}),{status:403});await assert.rejects(()=>b.ownSignature({...emp,permissions:emp.permissions.filter(p=>p!=='email_signature.use')}),{status:403});});
  await t.test('audit has business changes, no file data or access/read events',async()=>{const before=(await db.query('SELECT count(*)::int n FROM audit_logs')).rows[0].n;await b.assetList(emp);await b.downloadAsset(emp,asset);await b.ownSignature(emp);const rows=(await db.query('SELECT * FROM audit_logs')).rows;assert.equal(rows.length,before);assert.ok(rows.some(r=>r.action==='brand_asset.version_uploaded'));assert.ok(rows.some(r=>r.action==='email_signature.updated'));assert.ok(!JSON.stringify(rows).includes(pdf));});
  await t.test('seed preserves override and intentionally removed grants',async()=>{await db.query("DELETE FROM role_permissions WHERE role_id='EMPLOYEE' AND permission_id='brand_center.download'");await seed(db);assert.ok(!can((await identityFor(db,emp.id))!,'brand_center.download'));});
+ await t.test('WindyCar preset is scoped, reversible and never merges employee data',async()=>{
+   await db.query("UPDATE companies SET name='WindyCar' WHERE id=$1",[company]);
+   const preset={...windyCarPreset,company_id:company,active:true};
+   const baseline=await b.ownSignature(other);
+   assert.ok(!baseline.html.includes('windy-signature'));
+   await assert.rejects(()=>b.saveSignatureTemplate(emp,preset),{status:403});
+   await assert.rejects(()=>b.saveSignatureTemplate(editor,{...preset,company_id:null}),{status:400});
+   await assert.rejects(()=>b.saveSignatureTemplate(editor,{...preset,id:preset.id.toUpperCase(),company_id:company2}),{status:400});
+   await b.saveSignatureTemplate(editor,preset);
+   queries=[];
+   const sig=await b.ownSignature(emp);
+   assert.equal(queries.length,1);
+   assert.equal(sig.profile.template_name,preset.name);
+   assert.deepEqual(await b.ownSignature(other),baseline);
+   for(const value of ['Ad Soyad','Ünvan ( Ortak Mail ise Departman )','Adres belirtiniz','Sabit Hat | Mobil','mailadresiniz@windycar.com.tr','EconomyBookings']){
+     assert.ok(sig.html.includes(value));
+     assert.ok(sig.plain.includes(value));
+   }
+   assert.equal(sig.html.match(/<img /g)?.length,9);
+   assert.ok(sig.html.includes('href="mailto:mailadresiniz@windycar.com.tr"'));
+   assert.doesNotMatch(JSON.stringify(sig),/emp@example\.test|emp Test|Tarihi belirtiniz|Girne Mah\.|Mobil \| Sabit Hat/);
+   await assert.rejects(()=>b.ownSignature({...emp,permissions:emp.permissions.filter(p=>p!=='email_signature.use')}),{status:403});
+   await b.saveSignatureTemplate(editor,{...preset,active:false});
+   assert.equal((await b.ownSignature(emp)).profile.template_name,'Koyuncu Grup Standart');
+   await b.saveSignatureTemplate(editor,preset);
+   assert.equal((await b.ownSignature(emp)).html,sig.html);
+   await b.saveSignatureTemplate(editor,{name:'Custom',company_id:company,active:true});
+   assert.equal((await b.ownSignature(emp)).profile.template_name,'Custom');
+   assert.deepEqual(await b.ownSignature(other),baseline);
+ });
  await pg.close();
 });

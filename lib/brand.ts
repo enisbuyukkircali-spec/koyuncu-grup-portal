@@ -7,7 +7,8 @@ import {audit} from './admin';
 import {AppError} from './security';
 import {uploadedImageValid} from './upload';
 import {validateBrandFile} from './brand-files';
-import {BrandRow,signatureMarkup} from './brand-shared';
+import {BrandRow,signatureMarkup,windyCarPreset,isWindyCarCompany} from './brand-shared';
+import {windyCarSignature} from './windycar-signature';
 import {foldText} from './directory-shared';
 const uuid=z.string().regex(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i);
 export function brandPermit(a:Identity,p:string){if(a.must_change_password||!can(a,p))throw new AppError(403,'Bu işlem için yetkiniz bulunmuyor.');}
@@ -31,5 +32,49 @@ export async function brandOptions(a:Identity,admin=false){brandPermit(a,admin?'
 export async function saveBrandCategory(a:Identity,payload:unknown){const d=z.object({id:uuid.optional(),name:z.string().trim().min(1).max(120),active:z.boolean().default(true)}).strict().parse(payload);return write(a,'brand_center.manage',async(db,live)=>{const id=d.id??randomUUID();await db.query('INSERT INTO brand_categories(id,name,active) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET name=excluded.name,active=excluded.active',[id,d.name,d.active]);await audit(db,live.id,'brand_category.updated','brand_category',id);return {id};});}
 const template=z.object({id:uuid.optional(),name:z.string().trim().min(1).max(120),company_id:uuid.nullable().default(null),logo:z.string().max(280000).refine(uploadedImageValid,'Geçerli PNG/JPEG/WebP logo seçin.').nullable().default(null),corporate_text:z.string().max(300).default(''),website:z.string().max(500).default('').refine(v=>!v||URL.canParse(v)&&new URL(v).protocol==='https:'&&!new URL(v).username&&!new URL(v).password,'HTTPS web adresi girin.'),legal_footer:z.string().max(1500).default(''),active:z.boolean().default(true)}).strict();
 export async function signatureTemplates(a:Identity){brandPermit(a,'email_signature.manage');return (await database().query<BrandRow>("SELECT COALESCE((SELECT jsonb_agg(x ORDER BY x.name) FROM(SELECT t.*,c.name AS company_name FROM email_signature_templates t LEFT JOIN companies c ON c.id=t.company_id)x),'[]') AS rows,COALESCE((SELECT jsonb_agg(x ORDER BY x.name) FROM(SELECT id,name FROM companies WHERE active AND archived_at IS NULL)x),'[]') AS companies")).rows[0];}
-export async function saveSignatureTemplate(a:Identity,payload:unknown){const d=template.parse(payload);return write(a,'email_signature.manage',async(db,live)=>{if(d.company_id&&!(await db.query('SELECT id FROM companies WHERE id=$1 AND active AND archived_at IS NULL',[d.company_id])).rows.length)throw new AppError(400,'Aktif şirket seçin.');const id=d.id??randomUUID();if(d.id&&!(await db.query('SELECT id FROM email_signature_templates WHERE id=$1',[id])).rows.length)throw new AppError(404,'Şablon bulunamadı.');if(d.active)await db.query('UPDATE email_signature_templates SET active=false WHERE company_id IS NOT DISTINCT FROM $1 AND id<>$2',[d.company_id,id]);await db.query('INSERT INTO email_signature_templates(id,company_id,name,logo,corporate_text,website,legal_footer,active,updated_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO UPDATE SET company_id=excluded.company_id,name=excluded.name,logo=excluded.logo,corporate_text=excluded.corporate_text,website=excluded.website,legal_footer=excluded.legal_footer,active=excluded.active,updated_by=excluded.updated_by,updated_at=now()',[id,d.company_id,d.name,d.logo,d.corporate_text,d.website,d.legal_footer,d.active,live.id]);await audit(db,live.id,'email_signature.updated','email_signature',id);return {id};});}
-export async function ownSignature(a:Identity){brandPermit(a,'email_signature.use');const p=(await database().query<BrandRow>("SELECT u.first_name||' '||u.last_name AS name,CASE WHEN lower(u.email) LIKE '%.invalid' THEN '' ELSE u.email END AS email,u.phone,u.extension,j.name AS job_title,c.name AS company,coalesce(t.logo,c.logo) AS logo,t.name AS template_name,t.corporate_text,t.website,t.legal_footer FROM users u LEFT JOIN companies c ON c.id=u.company_id LEFT JOIN job_titles j ON j.id=u.job_title_id LEFT JOIN LATERAL(SELECT * FROM email_signature_templates WHERE active AND (company_id=u.company_id OR company_id IS NULL) ORDER BY (company_id IS NOT NULL) DESC LIMIT 1)t ON true WHERE u.id=$1 AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL",[a.id])).rows[0];if(!p)throw new AppError(401,'Yeniden giriş yapın.');if(!p.template_name)throw new AppError(404,'Henüz aktif imza şablonu bulunmuyor.');return {...signatureMarkup(p),profile:p};}
+export async function saveSignatureTemplate(a:Identity,payload:unknown){
+ const input=template.parse(payload);
+ return write(a,'email_signature.manage',async(db,live)=>{
+   const preset=input.id?.toLowerCase()===windyCarPreset.id;
+   const d=preset?{...input,...windyCarPreset}:input;
+   const company=d.company_id?(await db.query<{id:string;name:string}>('SELECT id,name FROM companies WHERE id=$1 AND active AND archived_at IS NULL',[d.company_id])).rows[0]:null;
+   if(d.company_id&&!company)throw new AppError(400,'Aktif şirket seçin.');
+   if(preset&&!isWindyCarCompany(company?.name))throw new AppError(400,'Bu şablon yalnızca WindyCar için kullanılabilir.');
+   const id=d.id??randomUUID();
+   if(d.id){
+     const current=(await db.query('SELECT company_id FROM email_signature_templates WHERE id=$1',[id])).rows[0];
+     if(!current&&!preset)throw new AppError(404,'Şablon bulunamadı.');
+     if(preset&&current&&current.company_id!==company?.id)throw new AppError(409,'WindyCar şablonunun şirketi değiştirilemez.');
+   }
+   if(d.active)await db.query('UPDATE email_signature_templates SET active=false WHERE company_id IS NOT DISTINCT FROM $1 AND id<>$2',[d.company_id,id]);
+   await db.query(`INSERT INTO email_signature_templates(id,company_id,name,logo,corporate_text,website,legal_footer,active,updated_by)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      ON CONFLICT(id) DO UPDATE SET company_id=excluded.company_id,name=excluded.name,logo=excluded.logo,
+      corporate_text=excluded.corporate_text,website=excluded.website,legal_footer=excluded.legal_footer,
+      active=excluded.active,updated_by=excluded.updated_by,updated_at=now()`,
+      [id,d.company_id,d.name,d.logo,d.corporate_text,d.website,d.legal_footer,d.active,live.id]);
+   await audit(db,live.id,'email_signature.updated','email_signature',id);
+   return {id};
+ });
+}
+
+export async function ownSignature(a:Identity){
+ brandPermit(a,'email_signature.use');
+ const row=(await database().query<BrandRow>(`
+   SELECT u.first_name||' '||u.last_name AS name,CASE WHEN lower(u.email) LIKE '%.invalid' THEN '' ELSE u.email END AS email,
+          u.phone,u.extension,j.name AS job_title,c.name AS company,coalesce(t.logo,c.logo) AS logo,
+          t.name AS template_name,t.corporate_text,t.website,t.legal_footer,
+          CASE WHEN t.company_id=u.company_id THEN t.id END AS company_template_id
+   FROM users u
+   LEFT JOIN companies c ON c.id=u.company_id
+   LEFT JOIN job_titles j ON j.id=u.job_title_id
+   LEFT JOIN LATERAL(SELECT * FROM email_signature_templates
+       WHERE active AND (company_id=u.company_id OR company_id IS NULL)
+       ORDER BY (company_id IS NOT NULL) DESC LIMIT 1)t ON true
+   WHERE u.id=$1 AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL`,[a.id])).rows[0];
+ if(!row)throw new AppError(401,'Yeniden giriş yapın.');
+ if(!row.template_name)throw new AppError(404,'Henüz aktif imza şablonu bulunmuyor.');
+ const {company_template_id,...profile}=row;
+ if(company_template_id===windyCarPreset.id&&isWindyCarCompany(profile.company))return windyCarSignature();
+ return {...signatureMarkup(profile),profile:profile as BrandRow};
+}
