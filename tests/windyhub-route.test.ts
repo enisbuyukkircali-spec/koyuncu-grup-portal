@@ -49,6 +49,7 @@ test('no second login for authorized user; personal permission required before r
  assert.equal((html.match(/src="\/brand\/koyuncu-grup-klasik\.png"/g)??[]).length,2);
  assert.match(html, /href="\/icon\.ico\?v=06"/);
  assert.match(html, /href="\/icon\.svg\?v=06"/);
+  assert.match(html, /#portalSidebar \.kp-logo::after\{[^}]+background:url\("\/icon\.svg\?v=06"\)[^}]+opacity:\.1;pointer-events:none/);
  assert.doesNotMatch(html,/windyhub-bi-(favicon|apple)|\/brand\/koyuncu-grup\.png/);
  assert.doesNotMatch(html,/auth\/|\.\/pwa\.mjs|<test>|manifest.webmanifest/);
  assert.deepEqual(await (await serveWindyHub(allowed,['session'],dir)).json(),{subject:'42',cutoff:'2026-12-21',revision:sha('release')});

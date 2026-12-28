@@ -84,6 +84,7 @@ test('the same URL returns only the current assignment, including after a reassi
   assert.ok(html.includes('src="/windyhub-session.js"'));
   assert.match(html, /src="\/brand\/koyuncu-grup-klasik\.png"/);
   assert.match(html, /href="\/icon\.svg\?v=06"/);
+  assert.match(html, /#portalSidebar \.kp-logo::after\{[^}]+background:url\("\/icon\.svg\?v=06"\)[^}]+opacity:\.1;pointer-events:none/);
   assert.doesNotMatch(html,/windyhub-bi-favicon|\/brand\/koyuncu-grup\.png/);
   assert.doesNotMatch(html,/FULL-REPORT-ONLY/);
   assert.deepEqual([...html.matchAll(/data-page="(.*?)"/g)].map(m=>m[1]),['gidisat','nps']);

@@ -173,6 +173,10 @@ const portalBrandHead = '<link rel="icon" type="image/x-icon" href="/icon.ico?v=
   '.kp-logo .group-wordmark{width:96px;filter:grayscale(1) invert(1) contrast(1.6);mix-blend-mode:screen;opacity:.92}'+
   '.topbar .brand .group-wordmark{width:78px;mix-blend-mode:multiply}'+
   '.kp-logo .group-wordmark img,.topbar .brand .group-wordmark img{display:block;position:absolute;max-width:none;max-height:none;height:auto;width:118.26667%;left:-9.06667%;top:-26.82%;filter:none;object-fit:initial}'+
+  '@media screen and (min-width:1024px){'+
+  '#portalSidebar .kp-logo{margin-left:0;padding-left:24px;position:relative;overflow:hidden;isolation:isolate}'+
+  '#portalSidebar .kp-logo::after{content:"";position:absolute;top:50%;right:-9px;transform:translateY(-50%);width:clamp(74px,calc(100% - 119px),92px);aspect-ratio:1;background:url("/icon.svg?v=06") center / contain no-repeat;filter:brightness(0) invert(1);opacity:.1;pointer-events:none}'+
+  '#portalSidebar .kp-logo .group-wordmark{z-index:1}}'+
   '</style>';
 const portalWordmark = '<span class="group-wordmark"><img src="/brand/koyuncu-grup-klasik.png" alt="Koyuncu Grup" width="1774" height="887"></span>';
 
