@@ -4,7 +4,7 @@ import {useEffect,useState,useRef} from 'react';
 import {RotateCcw,Trash2} from 'lucide-react';
 import UserDeletion,{type UserChange} from './UserDeletion';
 import Link from 'next/link';
-import Image from 'next/image';
+import KoyuncuWordmark from './KoyuncuWordmark';
 import {Identity,can,canAction,initialRoles,WINDYHUB_OFFICE,WINDYHUB_VIEW} from '@/lib/permissions';
 import {mappedOffice} from '@/lib/windyhub-offices';
 import {editorLabel,managementChoices,otherContentChoices,portalChoicesFor,retainedOverrides,type PermissionChoice} from '@/lib/permission-editor';
@@ -164,7 +164,7 @@ export default function AdminPanel({actor,section,path,initialData}:{actor:Ident
    </div>;
  }
  const selectFilter=(key:string,label:string,rows:Row[])=><select disabled={optionsLoading} aria-label={label} value={filters[key]??''} onChange={e=>setFilters({...filters,[key]:e.target.value,page:1})}><option value="">{label}</option>{rows.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>;
- return <div className="admin-shell"><aside className="admin-nav"><Link className="admin-brand" href="/admin"><Image src="/brand/koyuncu-grup.png" alt="Koyuncu Grup" width={145} height={51}/></Link><small>YÖNETİM PANELİ</small>{Object.entries(sectionNames).filter(([key])=>key==='overview'||permit('view',key)).map(([key,name])=><Link className={key===section?'current':''} key={key} href={key==='overview'?'/admin':'/admin/'+key}>{name}</Link>)}<InventoryNav actor={actor}/><ContentNav actor={actor}/><WorkflowNav actor={actor}/><Link className="back-portal" href="/">← Çalışan Portalı</Link></aside><div className="admin-main"><header className="admin-header"><span><Link href="/" className="settings-home">Koyuncu Grup</Link> <b>/ Yönetim</b></span><ProfileMenu actor={actor}/></header><main className="admin-content"><div className="admin-heading"><div><span className="eyebrow">YÖNETİM</span><h1>{deleted?'Silinen Kullanıcılar':section==='users'&&isNew?'Yeni Kullanıcı':isEdit?'Kullanıcı Düzenle':userId?'Kullanıcı Detayı':sectionNames[section]}</h1></div>
+ return <div className="admin-shell"><aside className="admin-nav"><Link className="admin-brand" href="/admin"><KoyuncuWordmark/></Link><small>YÖNETİM PANELİ</small>{Object.entries(sectionNames).filter(([key])=>key==='overview'||permit('view',key)).map(([key,name])=><Link className={key===section?'current':''} key={key} href={key==='overview'?'/admin':'/admin/'+key}>{name}</Link>)}<InventoryNav actor={actor}/><ContentNav actor={actor}/><WorkflowNav actor={actor}/><Link className="back-portal" href="/">← Çalışan Portalı</Link></aside><div className="admin-main"><header className="admin-header"><span><Link href="/" className="settings-home">Koyuncu Grup</Link> <b>/ Yönetim</b></span><ProfileMenu actor={actor}/></header><main className="admin-content"><div className="admin-heading"><div><span className="eyebrow">YÖNETİM</span><h1>{deleted?'Silinen Kullanıcılar':section==='users'&&isNew?'Yeni Kullanıcı':isEdit?'Kullanıcı Düzenle':userId?'Kullanıcı Detayı':sectionNames[section]}</h1></div>
  {userList&&(superAdmin||permit('create'))&&<div className="a-actions">
    {superAdmin&&<button className="a-button" type="button" onClick={toggleDeleted}>
      {deleted?'← Kullanıcılara Dön':'Silinen Kullanıcılar'}

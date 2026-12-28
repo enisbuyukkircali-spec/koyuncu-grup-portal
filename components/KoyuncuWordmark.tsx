@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import wordmark from './koyuncu-grup-klasik.png';
+import wordmark from '../public/brand/koyuncu-grup-klasik.png';
 
 export const groupLogoUrl = wordmark.src;
 

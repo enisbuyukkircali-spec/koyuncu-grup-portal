@@ -19,7 +19,7 @@ const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 const revision=sha('fixture');
 const izmir={code:'ADB',gidisat:{office:'İzmir Adnan Menderes Havalimanı',defaultCutoff:cutoff},nps:{scores:[{score:7.4}]}};
 const istanbul={code:'IST',gidisat:{office:'İstanbul Havalimanı',defaultCutoff:cutoff},nps:{scores:[{score:8.6}]}};
-const shell=(body:string)=>'<html><head></head><body><button id="accountLogout"></button>'+body+
+const shell=(body:string)=>'<html><head><link rel="icon" href="/assets/windyhub-bi-favicon-32-v1.png"></head><body><a class="kp-logo"><img src="/brand/koyuncu-grup.png" alt="Koyuncu Grup"></a><button id="accountLogout"></button>'+body+
  '<script type="module" src="./pwa.mjs"></script></body></html>';
 const secret='FULL-REPORT-ONLY';
 const deniedAssets=['data.json','gidisat-data.json','gidisat-budget.json','gidisat-matches.json',
@@ -82,6 +82,9 @@ test('the same URL returns only the current assignment, including after a reassi
   const html=await home.text();
   assert.ok(html.includes('name="windyhub-subject" content="'+encodeURIComponent(subject)+'"'));
   assert.ok(html.includes('src="/windyhub-session.js"'));
+  assert.match(html, /src="\/brand\/koyuncu-grup-klasik\.png"/);
+  assert.match(html, /href="\/icon\.svg\?v=06"/);
+  assert.doesNotMatch(html,/windyhub-bi-favicon|\/brand\/koyuncu-grup\.png/);
   assert.doesNotMatch(html,/FULL-REPORT-ONLY/);
   assert.deepEqual([...html.matchAll(/data-page="(.*?)"/g)].map(m=>m[1]),['gidisat','nps']);
   assert.deepEqual(await (await serveWindyHub(actor,['session'],dir)).json(),{revision,cutoff,subject});

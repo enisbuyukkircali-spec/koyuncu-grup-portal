@@ -44,7 +44,15 @@
   min-height: 95px;
   padding: 0 10px !important;
 }
-.settings-bulletin .admin-brand img { width: 129px; height: auto; }
+.settings-bulletin .admin-brand .group-wordmark {
+  display: block; position: relative; overflow: hidden; flex: none;
+  width: 96px; aspect-ratio: 1500/634; line-height: 0;
+  filter: grayscale(1) invert(1) contrast(1.6); mix-blend-mode: screen; opacity: .92;
+}
+.settings-bulletin .admin-brand .group-wordmark img {
+  display: block; position: absolute; max-width: none; height: auto;
+  width: 118.26667%; left: -9.06667%; top: -26.82%;
+}
 .settings-bulletin .admin-nav > small {
   margin: 12px 10px 2px;
   padding: 14px 0 4px;

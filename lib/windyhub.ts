@@ -164,6 +164,18 @@ const officePrintStyle = `<style media="print">
   }
 </style>`;
 
+// The portal owns branding for both full and office report shells. Keep the
+// report release immutable and do not expose any additional private assets.
+const portalBrandHead = '<link rel="icon" type="image/x-icon" href="/icon.ico?v=06">'+
+  '<link rel="icon" type="image/svg+xml" href="/icon.svg?v=06">'+
+  '<style id="kp-group-brand">'+
+  '.kp-logo .group-wordmark,.topbar .brand .group-wordmark{display:block;position:relative;overflow:hidden;flex:none;aspect-ratio:1500/634;line-height:0}'+
+  '.kp-logo .group-wordmark{width:96px;filter:grayscale(1) invert(1) contrast(1.6);mix-blend-mode:screen;opacity:.92}'+
+  '.topbar .brand .group-wordmark{width:78px;mix-blend-mode:multiply}'+
+  '.kp-logo .group-wordmark img,.topbar .brand .group-wordmark img{display:block;position:absolute;max-width:none;max-height:none;height:auto;width:118.26667%;left:-9.06667%;top:-26.82%;filter:none;object-fit:initial}'+
+  '</style>';
+const portalWordmark = '<span class="group-wordmark"><img src="/brand/koyuncu-grup-klasik.png" alt="Koyuncu Grup" width="1774" height="887"></span>';
+
 // Keep the original report and its relative URLs. Replace its standalone login and offline UI.
 function renderShell(html:string, manifest:Manifest, actor:Identity) {
   const label=actor.username.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -173,7 +185,10 @@ function renderShell(html:string, manifest:Manifest, actor:Identity) {
   const navigation='<meta name="kp-portal-links" content="'+encodeURIComponent(JSON.stringify(links))+'">'+
     '<meta name="kp-actor" content="'+encodeURIComponent(displayName)+'">'+
     (officeOnly(actor)?officePrintStyle:'');
-  const updated=html.replace('<head>','<head><base href="/windyhub/"><meta name="windyhub-revision" content="'+manifest.revision+'"><meta name="windyhub-subject" content="'+encodeURIComponent(reportSubject(actor))+'">'+navigation)
+  const updated=html
+    .replace(/<link\b[^>]*\brel=["'](?:icon|shortcut icon|apple-touch-icon(?:-precomposed)?)["'][^>]*>/gi,'')
+    .replace(/<img\b[^>]*\bsrc=(["'])\/brand\/koyuncu-grup\.png\1[^>]*>/gi,portalWordmark)
+    .replace('<head>','<head>'+portalBrandHead+'<base href="/windyhub/"><meta name="windyhub-revision" content="'+manifest.revision+'"><meta name="windyhub-subject" content="'+encodeURIComponent(reportSubject(actor))+'">'+navigation)
     .replace(/<link rel="manifest"[^>]*>/g,'')
     .replaceAll('href="/assets/','href="/windyhub/assets/')
     .replace('src="./pwa.mjs"','src="/windyhub-session.js"')
