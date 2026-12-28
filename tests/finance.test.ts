@@ -20,11 +20,15 @@ test('finance: scoped requests, two-step approval, notifications, files and excl
  await seed(db);
  async function user(username:string,first:string,last:string,role='EMPLOYEE'){const id=randomUUID();await db.query('INSERT INTO users(id,personnel_no,first_name,last_name,email,username,must_change_password) VALUES($1,$2,$3,$4,$5,$6,false)',[id,id,first,last,username+'@example.test',username]);await db.query('INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)',[id,role]);return id;}
  const ids=await Promise.all([user('lozgovenc','Levent','Özgövenç','SUPER_ADMIN'),user('ekayabas','Eyüp','Kayabaş'),user('ebuyukkircali','Enis','Büyükkırcalı','SUPER_ADMIN'),user('sbayram','Şahin','Bayram','SUPER_ADMIN'),user('requester','Test','Requester'),user('outsider','Test','Outsider','SUPER_ADMIN')]);
- const migration=await readFile('db/018_finance.sql','utf8');await pg.exec(migration);await pg.exec(migration);
+ const migration=await readFile('db/018_finance.sql','utf8');await pg.exec(migration);await pg.exec(migration);const single=await readFile('db/019_finance_direct.sql','utf8');await pg.exec(single);await pg.exec(single);
  const [levent,eyup,enis,sahin,owner,outsider]=await Promise.all(ids.map(async id=>(await identityFor(db,id))!));
  assert.equal((await f.financeConfig(owner)).firstApprovers.length,3);
  assert.equal((await f.financeConfig(owner)).finalApprover?.id,sahin.id);
  assert.equal((await f.financeConfig(enis)).firstApprovers.length,2);
+ for(const actor of [eyup,levent]){const c=await f.financeConfig(actor);assert.equal(c.directFinal,true);assert.equal(c.canCreate,true);assert.equal(c.firstApprovers.length,0);}
+ assert.equal((await f.financeConfig(sahin)).canCreate,false);
+ await assert.rejects(()=>f.financeList(sahin,'mine'),{status:403});
+ await assert.rejects(()=>f.addParty(sahin,{name:'Test'}),{status:403});
  assert.equal(can({...owner,financeBlocked:true},FINANCE_VIEW),false);
  assert.equal(can({...outsider,financeBlocked:true},FINANCE_VIEW),false);
  assert.ok(excludedFinanceTitle('Araç Teslimat Görevlisi',null));assert.ok(excludedFinanceTitle('Satış Danışmanı',null));assert.ok(!excludedFinanceTitle('Satış Müdürü',null));
@@ -41,6 +45,22 @@ test('finance: scoped requests, two-step approval, notifications, files and excl
  await f.decideFinance(sahin,id,{decision:'APPROVED',reason:''});assert.equal((await f.financeDetail(owner,id)).status,'APPROVED');assert.equal((await f.financeList(levent,'approvals')).total,1);assert.equal((await f.financeList(outsider,'approvals')).total,0);
  await assert.rejects(()=>f.saveFinanceDraft(owner,{id,partyId:party.id,firstId:levent.id,form}),{status:409});
  const second=randomUUID();await f.saveFinanceDraft(owner,{id:second,partyId:party.id,firstId:eyup.id,form});await f.submitFinance(owner,second);await f.decideFinance(eyup,second,{decision:'REJECTED',reason:'Test'});assert.equal((await f.financeDetail(owner,second)).status,'REJECTED');await assert.rejects(()=>f.financeDetail(sahin,second),{status:404});
+ await assert.rejects(()=>f.saveFinanceDraft(sahin,{id:randomUUID(),partyId:party.id,firstId:null,form}),{status:403});
+ await assert.rejects(()=>f.submitFinance(sahin,randomUUID()),{status:403});
+ for(const actor of [eyup,levent]){
+  const own=randomUUID();await f.saveFinanceDraft(actor,{id:own,partyId:party.id,firstId:null,form});
+  await assert.rejects(()=>f.financeDetail(sahin,own),{status:404});
+  assert.equal((await f.submitFinance(actor,own)).status,'PENDING_FINAL');
+  await f.submitFinance(actor,own);
+  const d=await f.financeDetail(sahin,own);assert.equal(d.canDecide,true);assert.equal(d.firstId,null);assert.equal(d.firstDecision,null);
+  await assert.rejects(()=>f.financeDetail(enis,own),{status:404});
+  await assert.rejects(()=>f.decideFinance(actor,own,{decision:'APPROVED',reason:''}),{status:404});
+  const notices=(await db.query('SELECT recipient_id,event FROM workflow_notifications WHERE entity_id=$1',[own])).rows;assert.deepEqual(notices,[{recipient_id:sahin.id,event:'finance.final_pending'}]);
+  await f.decideFinance(sahin,own,{decision:actor.id===eyup.id?'APPROVED':'REJECTED',reason:'Test'});
+  const result=await f.financeDetail(actor,own);assert.equal(result.status,actor.id===eyup.id?'APPROVED':'REJECTED');assert.equal(result.firstDecision,null);
+  await assert.rejects(()=>f.decideFinance(sahin,own,{decision:'APPROVED',reason:''}),{status:409});
+ }
  await assert.rejects(()=>f.saveFinanceDraft(eyup,{id:randomUUID(),partyId:party.id,firstId:eyup.id,form}),{status:400});
  }finally{await pg.close();}
 });
+
