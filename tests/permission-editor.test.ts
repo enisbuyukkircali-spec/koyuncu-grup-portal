@@ -55,9 +55,9 @@ test('finance payment request is a dedicated, assignable and restricted portal p
   assert.equal(editorLabel(FINANCE_VIEW),'Finans');
   assert.ok(initialRoles.ADMIN.permissions.includes(FINANCE_VIEW));
   assert.ok(initialRoles.EMPLOYEE.permissions.includes(FINANCE_VIEW));
-  assert.equal(can({...employee,permissions:[FINANCE_VIEW],financeBlocked:true},FINANCE_VIEW),false);
   const employee={...manager,roles:['EMPLOYEE'],permissions:[]};
   assert.equal(can(employee,FINANCE_VIEW),false);
+  assert.equal(can({...employee,permissions:[FINANCE_VIEW],financeBlocked:true},FINANCE_VIEW),false);
   assert.equal(can({...employee,permissions:[FINANCE_VIEW]},FINANCE_VIEW),true);
   assert.equal(can(manager,FINANCE_VIEW),true);
 });
