@@ -84,7 +84,7 @@ export default function PortalSidebar({actor,open,onClose}:{actor:Identity;open:
            <ChevronDown className={styles.chevron} size={15} aria-hidden="true"/>
          </button>
          <div id="operations-submenu" hidden={!operationsOpen} className={styles.children}>
-           <Link href={portalMenuPaths.Operasyon} className={'nav-item '+(operationsActive?'active':'')} aria-current={operationsActive?'page':undefined} onClick={onClose}>Araç Takip</Link>
+           <a href={portalMenuPaths.Operasyon} className={'nav-item '+(operationsActive?'active':'')} aria-current={operationsActive?'page':undefined} onClick={onClose}>Araç Takip</a>
          </div>
        </div>;
      }
