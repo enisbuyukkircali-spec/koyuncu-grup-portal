@@ -1,5 +1,5 @@
 import {portalContentPermission} from './content-shared';
-import {WINDYHUB_VIEW} from './permissions';
+import {WINDYHUB_VIEW,FINANCE_VIEW} from './permissions';
 
 // Both the sidebar and the permission editors use the actual page access keys.
 export const portalMenu = [
@@ -9,6 +9,7 @@ export const portalMenu = [
   {name:'Koyuncu Akademi', id:'academy.view'},
   {name:'Anketler', id:'surveys.view_own'},
   {name:'WindyHub', id:WINDYHUB_VIEW},
+  {name:'Finans', id:FINANCE_VIEW},
   {name:'Ajandam', id:'calendar.view_own'},
   {name:'Kurumsal İletişim', id:'corporate_communications.view'},
   {name:'Ayarlar', id:'admin.view'},
@@ -18,5 +19,5 @@ export const portalMenu = [
 export const portalMenuPaths:Record<(typeof portalMenu)[number]['name'],string>={
   'Duyurular':'/announcements', 'Haberler':'/news', 'Zimmetlerim':'/my-assets',
   'Koyuncu Akademi':'/academy', 'Anketler':'/surveys', 'WindyHub':'/windyhub',
-  'Ajandam':'/calendar', 'Kurumsal İletişim':'/corporate-communications', 'Ayarlar':'/admin',
+  'Finans':'/finance/payment-request', 'Ajandam':'/calendar', 'Kurumsal İletişim':'/corporate-communications', 'Ayarlar':'/admin',
 };

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {portalMenu} from '../lib/portal-menu';
+import {portalMenu,portalMenuPaths} from '../lib/portal-menu';
 import {editorLabel,managementChoices,otherContentChoices,portalChoicesFor,retainedOverrides} from '../lib/permission-editor';
-import {WINDYHUB_MANAGER,WINDYHUB_VIEW,rolePermissionIds,can,type Identity} from '../lib/permissions';
+import {WINDYHUB_MANAGER,WINDYHUB_VIEW,FINANCE_VIEW,initialRoles,rolePermissionIds,can,type Identity} from '../lib/permissions';
 
 const manager:Identity={
   id:'owner',first_name:'Test',last_name:'Manager',username:'owner',email:'owner@example.test',photo:null,
@@ -12,7 +12,7 @@ const manager:Identity={
 test('employee permissions follow the portal menu with a separate home permission',()=>{
   const entries=portalChoicesFor(manager,true);
   assert.deepEqual(entries.map(p=>p.name),[
-    'Ana Sayfa','Duyurular','Haberler','Zimmetlerim','Koyuncu Akademi','Anketler','WindyHub','Ajandam','Kurumsal İletişim','Ayarlar'
+    'Ana Sayfa','Duyurular','Haberler','Zimmetlerim','Koyuncu Akademi','Anketler','WindyHub','Finans','Ajandam','Kurumsal İletişim','Ayarlar'
   ]);
   assert.deepEqual(entries.slice(1),portalMenu);
   const ids=[...entries,...managementChoices,...otherContentChoices].map(p=>p.id);
@@ -47,4 +47,16 @@ test('role changes preserve undisplayed grants, explicit denials and individual 
   assert.deepEqual(retainedOverrides({...keep,'portal.announcements.view':true,'calendar.view_own':false,'admin.view':true}),keep);
   assert.deepEqual(retainedOverrides({[WINDYHUB_VIEW]:false}),{[WINDYHUB_VIEW]:false});
   assert.deepEqual(retainedOverrides({}),{});
+});
+
+
+test('finance payment request is a dedicated, assignable and restricted portal permission',()=>{
+  assert.equal(portalMenuPaths.Finans,'/finance/payment-request');
+  assert.equal(editorLabel(FINANCE_VIEW),'Finans');
+  assert.ok(initialRoles.ADMIN.permissions.includes(FINANCE_VIEW));
+  assert.ok(!initialRoles.EMPLOYEE.permissions.includes(FINANCE_VIEW));
+  const employee={...manager,roles:['EMPLOYEE'],permissions:[]};
+  assert.equal(can(employee,FINANCE_VIEW),false);
+  assert.equal(can({...employee,permissions:[FINANCE_VIEW]},FINANCE_VIEW),true);
+  assert.equal(can(manager,FINANCE_VIEW),true);
 });

@@ -1,0 +1,5 @@
+.finance .chevron { margin-inline-start:auto; transition:transform .15s ease; }
+.finance button[aria-expanded="true"] .chevron {transform:rotate(180deg);}
+.children {padding-inline-start:24px;}
+.children[hidden] {display:none;}
+.children a {min-height:36px; height:auto; text-decoration:none;}
