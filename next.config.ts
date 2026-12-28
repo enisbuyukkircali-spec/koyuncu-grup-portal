@@ -12,5 +12,5 @@ const config:NextConfig={
    ];
  },
  async headers(){return [{source:'/(.*)',headers:[{key:'X-Content-Type-Options',value:'nosniff'},{key:'X-Frame-Options',value:'DENY'},{key:'Referrer-Policy',value:'strict-origin-when-cross-origin'},{key:'Permissions-Policy',value:'camera=(), microphone=(), geolocation=(self)'},{key:'Strict-Transport-Security',value:'max-age=31536000; includeSubDomains'},{key:'Content-Security-Policy',value:portalCsp}]},
-   {source:'/operations/vehicle-tracking',headers:[{key:'Content-Security-Policy',value:trackingCsp}]}]}};
+   ...(process.env.DENGEMOBIL_EMBED_ENABLED==='true'?[{source:'/operations/vehicle-tracking',headers:[{key:'Content-Security-Policy',value:trackingCsp}]}]:[])]}};
 export default config;

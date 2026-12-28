@@ -7,6 +7,19 @@ const trackingUrl='https://dengemobilai.dengemobil.com.tr/main.html#/home/positi
 
 export default async function VehicleTrackingPage(){
  await requireIdentity(OPERATIONS_TRACKING_VIEW);
+ if(process.env.DENGEMOBIL_EMBED_ENABLED!=='true')return <main className="tracking-workspace">
+  <div className="tracking-toolbar">
+   <h1>Araç Takip</h1>
+   <a href={trackingUrl} target="_blank" rel="noopener noreferrer">Yeni sekmede aç ↗</a>
+  </div>
+  <section className="tracking-unavailable">
+   <div>
+    <h2>Denge Mobil</h2>
+    <p>Portal içi araç takip ekranı şu anda açılamıyor. Denge Mobil’i yeni sekmede kullanabilirsiniz.</p>
+    <a className="a-primary" href={trackingUrl} target="_blank" rel="noopener noreferrer">Denge Mobil’i Aç ↗</a>
+   </div>
+  </section>
+ </main>;
  return <main className="tracking-workspace">
   <div className="tracking-toolbar">
    <h1>Araç Takip</h1>

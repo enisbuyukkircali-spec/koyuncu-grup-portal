@@ -55,3 +55,8 @@
   .portal-inner.bulletin .workspace > .portal-page-body[data-section="operations"] {padding:5px}
   .tracking-toolbar {padding:7px 10px}
 }
+
+.tracking-unavailable {display:grid;place-items:center;flex:1;min-height:0;padding:24px;text-align:center}
+.tracking-unavailable > div {max-width:440px}
+.tracking-unavailable p {margin:0 0 20px;color:#526578;line-height:1.6}
+.tracking-unavailable .a-primary {display:inline-block;padding:10px 18px;text-decoration:none}
