@@ -1,33 +1,18 @@
 import {requireIdentity} from '@/lib/auth';
 import {OPERATIONS_TRACKING_VIEW} from '@/lib/permissions';
-import './tracking.css';
 
 export const dynamic='force-dynamic';
 const trackingUrl='https://dengemobilai.dengemobil.com.tr/main.html#/home/positionmonitoring';
 
 export default async function VehicleTrackingPage(){
  await requireIdentity(OPERATIONS_TRACKING_VIEW);
- if(process.env.DENGEMOBIL_EMBED_ENABLED!=='true')return <main className="tracking-workspace">
-  <div className="tracking-toolbar">
-   <h1>Araç Takip</h1>
-   <a href={trackingUrl} target="_blank" rel="noopener noreferrer">Yeni sekmede aç ↗</a>
-  </div>
-  <section className="tracking-unavailable">
-   <div>
-    <h2>Denge Mobil</h2>
-    <p>Portal içi araç takip ekranı şu anda açılamıyor. Denge Mobil’i yeni sekmede kullanabilirsiniz.</p>
-    <a className="a-primary" href={trackingUrl} target="_blank" rel="noopener noreferrer">Denge Mobil’i Aç ↗</a>
-   </div>
+ return <main className="brand-page">
+  <h1>Araç Takip</h1>
+  <section className="panel" style={{maxWidth:660,padding:'24px'}}>
+   <h2>Denge Mobil</h2>
+   <p style={{margin:'12px 0',lineHeight:1.6}}>Araçların güncel konumlarını ve durumlarını Denge Mobil üzerinden takip edin.</p>
+   <a className="a-primary" style={{display:'inline-block',textDecoration:'none',padding:'10px 18px'}} href={trackingUrl} target="_blank" rel="noopener noreferrer">Denge Mobil’i Aç ↗</a>
+   <p style={{marginTop:16,lineHeight:1.6,color:'#526578'}}>Denge Mobil oturumunuz açıksa takip ekranı doğrudan açılır. Tek oturum açma entegrasyonu henüz etkin değildir.</p>
   </section>
- </main>;
- return <main className="tracking-workspace">
-  <div className="tracking-toolbar">
-   <h1>Araç Takip</h1>
-   <a href={trackingUrl} target="_blank" rel="noopener noreferrer">Yeni sekmede aç ↗</a>
-  </div>
-  <iframe className="tracking-frame" title="Denge Mobil araç takip ekranı"
-    src={trackingUrl}
-    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
-    referrerPolicy="no-referrer" />
  </main>;
 }
