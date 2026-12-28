@@ -1,9 +1,9 @@
-import {canManageWindyHub, permissionCatalog, WINDYHUB_VIEW, type Identity} from './permissions';
+import {canManageWindyHub, permissionCatalog, WINDYHUB_VIEW, OPERATIONS_TRACKING_VIEW, type Identity} from './permissions';
 import {portalMenu} from './portal-menu';
 
 export type PermissionChoice = {id:string; name:string};
 
-const portalChoices:PermissionChoice[] = [{id:'portal.home.view',name:'Ana Sayfa'}, ...portalMenu];
+const portalChoices:PermissionChoice[] = [{id:'portal.home.view',name:'Ana Sayfa'}, ...portalMenu.filter(p=>p.id!==OPERATIONS_TRACKING_VIEW)];
 const portalIds = new Set(portalChoices.map(p=>p.id));
 
 export function portalChoicesFor(actor:Identity, individual:boolean) {

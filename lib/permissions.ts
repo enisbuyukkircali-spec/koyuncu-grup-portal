@@ -17,6 +17,9 @@ export const adminResources=[['users','Kullanıcılar'],['companies','Şirketler
 // WindyHub can only be granted to an individual account, never to a role.
 export const WINDYHUB_VIEW='windyhub.view';
 export const FINANCE_VIEW='finance.payment_request.view';
+// Derived at request time from the existing individual WindyHub grant.
+// Never add this to the editable role or user permission catalog.
+export const OPERATIONS_TRACKING_VIEW='operations.vehicle_tracking.view';
 // Personal, mutually exclusive with the full reader. Never a role checkbox.
 export const WINDYHUB_OFFICE='windyhub.office';
 // Deliberately absent from the editable permission catalog. Only the offline
@@ -50,6 +53,7 @@ export function canManageWindyHub(actor:Identity){
  return canViewWindyHub(actor)&&!officeOnly(actor)&&actor.roles.includes('SUPER_ADMIN')&&actor.permissions.includes(WINDYHUB_MANAGER);
 }
 export function can(actor:Identity,permission:string){
+ if(permission===OPERATIONS_TRACKING_VIEW)return canViewWindyHub(actor);
  if(permission===FINANCE_VIEW&& (actor.financeBlocked||!actor.roles.length))return false;
  if(permission===WINDYHUB_MANAGER)return canManageWindyHub(actor);
  if(permission.startsWith('windyhub.'))return permission===WINDYHUB_VIEW&&canViewWindyHub(actor);

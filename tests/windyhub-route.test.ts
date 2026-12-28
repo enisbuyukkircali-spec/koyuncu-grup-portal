@@ -85,7 +85,7 @@ test('report shell keeps allowed portal links in sidebar order and encodes the s
  assert.equal(meta('kp-actor'),'Özge"><b> Örnek');
  assert.ok(!html.includes(actor.first_name)&&!html.includes(actor.email));
  assert.deepEqual(JSON.parse(meta('kp-portal-links')),[
-   {name:'Haberler',href:'/news'}, {name:'WindyHub',href:'/windyhub'}, {name:'Ajandam',href:'/calendar'}
+   {name:'Haberler',href:'/news'}, {name:'WindyHub',href:'/windyhub'}, {name:'Operasyon',href:'/operations/vehicle-tracking'}, {name:'Ajandam',href:'/calendar'}
  ]);
  assert.ok(!html.includes('/admin'));
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {portalMenu,portalMenuPaths} from '../lib/portal-menu';
 import {editorLabel,managementChoices,otherContentChoices,portalChoicesFor,retainedOverrides} from '../lib/permission-editor';
-import {WINDYHUB_MANAGER,WINDYHUB_VIEW,FINANCE_VIEW,initialRoles,rolePermissionIds,can,type Identity} from '../lib/permissions';
+import {WINDYHUB_MANAGER,WINDYHUB_VIEW,FINANCE_VIEW,OPERATIONS_TRACKING_VIEW,WINDYHUB_OFFICE,initialRoles,rolePermissionIds,can,type Identity} from '../lib/permissions';
 
 const manager:Identity={
   id:'owner',first_name:'Test',last_name:'Manager',username:'owner',email:'owner@example.test',photo:null,
@@ -14,7 +14,7 @@ test('employee permissions follow the portal menu with a separate home permissio
   assert.deepEqual(entries.map(p=>p.name),[
     'Ana Sayfa','Duyurular','Haberler','Zimmetlerim','Koyuncu Akademi','Anketler','WindyHub','Finans','Ajandam','Kurumsal İletişim','Ayarlar'
   ]);
-  assert.deepEqual(entries.slice(1),portalMenu);
+  assert.deepEqual(entries.slice(1),portalMenu.filter(p=>p.id!==OPERATIONS_TRACKING_VIEW));
   const ids=[...entries,...managementChoices,...otherContentChoices].map(p=>p.id);
   assert.equal(new Set(ids).size,ids.length);
   assert.equal(entries[0].id,'portal.home.view');
@@ -62,3 +62,19 @@ test('finance payment request is a dedicated, assignable and restricted portal p
   assert.equal(can(manager,FINANCE_VIEW),true);
 });
 
+
+test('vehicle tracking access is derived from the active individual WindyHub grant only',()=>{
+ const base={...manager,roles:['EMPLOYEE'],permissions:[]};
+ assert.equal(portalMenuPaths.Operasyon,'/operations/vehicle-tracking');
+ assert.equal(can(base,OPERATIONS_TRACKING_VIEW),false);
+ assert.equal(can({...base,roles:['SUPER_ADMIN']},OPERATIONS_TRACKING_VIEW),false);
+ assert.equal(can({...base,permissions:[OPERATIONS_TRACKING_VIEW]},OPERATIONS_TRACKING_VIEW),false);
+ assert.equal(can({...base,permissions:[WINDYHUB_VIEW]},OPERATIONS_TRACKING_VIEW),true);
+ assert.equal(can({...base,permissions:[WINDYHUB_OFFICE],windyHubOffice:'SAW'},OPERATIONS_TRACKING_VIEW),true);
+ assert.equal(can({...base,permissions:[WINDYHUB_OFFICE],windyHubOffice:'invalid'},OPERATIONS_TRACKING_VIEW),false);
+ assert.equal(can({...base,permissions:[WINDYHUB_VIEW],must_change_password:true},OPERATIONS_TRACKING_VIEW),false);
+ assert.equal(can({...base,permissions:[WINDYHUB_OFFICE,WINDYHUB_VIEW],windyHubOffice:'SAW'},OPERATIONS_TRACKING_VIEW),false);
+ assert.equal(editorLabel(OPERATIONS_TRACKING_VIEW),undefined);
+ assert.ok(!rolePermissionIds.includes(OPERATIONS_TRACKING_VIEW));
+ assert.ok(!portalChoicesFor(manager,true).some(p=>p.id===OPERATIONS_TRACKING_VIEW));
+});
