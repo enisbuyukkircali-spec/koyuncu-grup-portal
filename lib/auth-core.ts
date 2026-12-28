@@ -1,7 +1,8 @@
+import {excludedFinanceTitle} from './finance-shared';
 import {database,transaction,lock,DB} from './db';
 import {AppError,digest,newToken,hashPassword,verifyPassword,validatePassword} from './security';
 import {mappedOffice} from './windyhub-offices';
-import {Identity,rolePermissionIds,WINDYHUB_VIEW,WINDYHUB_OFFICE,WINDYHUB_MANAGER} from './permissions';
+import {Identity,rolePermissionIds,WINDYHUB_VIEW,WINDYHUB_OFFICE,WINDYHUB_MANAGER,FINANCE_VIEW} from './permissions';
 export const SESSION_COOKIE=process.env.NODE_ENV==='production'?'__Host-kg_session':'kg_session';
 export const LOGIN_ERROR='Kullanıcı adı/e-posta veya şifre hatalı.';
 const dummy='scrypt$131072$8$1$0123456789abcdef0123456789abcdef$'+'0'.repeat(128);
@@ -9,13 +10,15 @@ const dummy='scrypt$131072$8$1$0123456789abcdef0123456789abcdef$'+'0'.repeat(128
 const identityColumns=`u.id,u.first_name,u.last_name,u.username,u.email,u.photo,u.must_change_password,
  (SELECT c.name FROM companies c WHERE c.id=u.company_id AND c.active AND (to_jsonb(c)->>'archived_at') IS NULL) AS wh_company,
  (SELECT l.name FROM locations l WHERE l.id=u.location_id AND l.company_id=u.company_id AND l.active AND (to_jsonb(l)->>'archived_at') IS NULL) AS wh_location,
+ (SELECT j.name FROM job_titles j WHERE j.id=u.job_title_id) AS finance_title,
+ (SELECT j.code FROM job_titles j WHERE j.id=u.job_title_id) AS finance_title_code,
  ARRAY(SELECT r.id FROM roles r JOIN user_roles ur ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.active=true) roles,
  ARRAY(SELECT DISTINCT rp.permission_id FROM role_permissions rp JOIN user_roles ur ON ur.role_id=rp.role_id JOIN roles r ON r.id=rp.role_id WHERE ur.user_id=u.id AND r.active=true) permissions,
  COALESCE((SELECT json_agg(json_build_object('permission_id',o.permission_id,'allowed',o.allowed)) FROM user_permission_overrides o WHERE o.user_id=u.id),'[]'::json) overrides`;
-type IdentityRow=Identity & {wh_company:string|null;wh_location:string|null;overrides:{permission_id:string;allowed:boolean}[]};
+type IdentityRow=Identity & {finance_title:string|null;finance_title_code:string|null;wh_company:string|null;wh_location:string|null;overrides:{permission_id:string;allowed:boolean}[]};
 function resolvedIdentity(row:IdentityRow|undefined):Identity|null{
  if(!row)return null;
- const {overrides,wh_company,wh_location,...actor}=row;
+ const {overrides,wh_company,wh_location,finance_title,finance_title_code,...actor}=row;
  const superAdmin=actor.roles.includes('SUPER_ADMIN');
  const perms=new Set(superAdmin?rolePermissionIds:actor.permissions);
  // Ignore even a stale WindyHub assignment stored on a role.
@@ -26,6 +29,8 @@ function resolvedIdentity(row:IdentityRow|undefined):Identity|null{
   if(superAdmin&&p.permission_id!==WINDYHUB_VIEW&&p.permission_id!==WINDYHUB_OFFICE&&p.permission_id!==WINDYHUB_MANAGER)continue;
   if(p.allowed)perms.add(p.permission_id);else perms.delete(p.permission_id);
  }
+ const financeBlocked=excludedFinanceTitle(finance_title,finance_title_code);
+ if(financeBlocked)perms.delete(FINANCE_VIEW);
  // Never infer a grant from a title or a role. Re-resolve the branch on each
  // request. Conflicting grants and unknown/inactive branches fail closed.
  if(perms.has(WINDYHUB_OFFICE)){
@@ -34,9 +39,9 @@ function resolvedIdentity(row:IdentityRow|undefined):Identity|null{
    perms.delete(WINDYHUB_OFFICE);
    perms.delete(WINDYHUB_VIEW);
   }
-  return {...actor,windyHubOffice:office,permissions:[...perms]};
+  return {...actor,financeBlocked,windyHubOffice:office,permissions:[...perms]};
  }
- return {...actor,permissions:[...perms]};
+ return {...actor,financeBlocked,permissions:[...perms]};
 }
 export async function identityFor(db:DB,id:string):Promise<Identity|null>{
  return resolvedIdentity((await db.query<IdentityRow>(`SELECT ${identityColumns} FROM users u WHERE u.id=$1 AND u.status IN('ACTIVE','ON_LEAVE') AND u.archived_at IS NULL`,[id])).rows[0]);
@@ -55,3 +60,4 @@ export async function login(identifier:string,password:string,remember:boolean,i
 }
 export async function logout(token:string){await database().query('DELETE FROM sessions WHERE token_hash=$1',[digest(token)]);}
 export async function changePassword(userId:string,current:string,next:string){await limit('password-change:'+userId,10);validatePassword(next);if(current===next)throw new AppError(400,'Yeni şifre mevcut şifreden farklı olmalıdır.');const row=(await database().query<{password_hash:string}>('SELECT password_hash FROM credentials WHERE user_id=$1',[userId])).rows[0];if(!row||!(await verifyPassword(current,row.password_hash)))throw new AppError(400,'Mevcut şifre hatalı.');const hashed=await hashPassword(next);return transaction(async db=>{await lock(db);const live=(await db.query<{password_hash:string}>('SELECT password_hash FROM credentials WHERE user_id=$1',[userId])).rows[0];if(live.password_hash!==row.password_hash||!await identityFor(db,userId))throw new AppError(401,'Oturumunuz değişti. Yeniden giriş yapın.');await db.query('UPDATE credentials SET password_hash=$1,changed_at=now() WHERE user_id=$2',[hashed,userId]);await db.query('UPDATE users SET must_change_password=false,updated_at=now() WHERE id=$1',[userId]);await db.query('DELETE FROM sessions WHERE user_id=$1',[userId]);const token=newToken();await db.query('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)',[digest(token),userId,new Date(Date.now()+8*3600*1000)]);return token;});}
+

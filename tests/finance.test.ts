@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
+import {injectTestDB} from '../lib/db';
+import {seed} from '../lib/seed';
+import {identityFor} from '../lib/auth-core';
+import {can,FINANCE_VIEW} from '../lib/permissions';
+import {emptyForm,excludedFinanceTitle} from '../lib/finance-shared';
+import * as f from '../lib/finance';
+test('finance: scoped requests, two-step approval, notifications, files and excluded roles',async()=>{
+ Object.assign(process.env,{NODE_ENV:'test'});
+ const pg=new PGlite({extensions:{pg_trgm}});
+ const db={query:async(sql:string,args?:unknown[])=>pg.query<any>(sql,args)};
+ injectTestDB(db);
+ try{
+ for(const name of ['001_phase2.sql','003_content.sql','005_workflows.sql','006_engagement.sql','008_directory.sql','009_brand_center.sql','010_notification_v2.sql','011_ticket_v2.sql'])await pg.exec(await readFile('db/'+name,'utf8'));
+ await seed(db);
+ async function user(username:string,first:string,last:string,role='EMPLOYEE'){const id=randomUUID();await db.query('INSERT INTO users(id,personnel_no,first_name,last_name,email,username,must_change_password) VALUES($1,$2,$3,$4,$5,$6,false)',[id,id,first,last,username+'@example.test',username]);await db.query('INSERT INTO user_roles(user_id,role_id) VALUES($1,$2)',[id,role]);return id;}
+ const ids=await Promise.all([user('lozgovenc','Levent','Özgövenç','SUPER_ADMIN'),user('ekayabas','Eyüp','Kayabaş'),user('ebuyukkircali','Enis','Büyükkırcalı','SUPER_ADMIN'),user('sbayram','Şahin','Bayram','SUPER_ADMIN'),user('requester','Test','Requester'),user('outsider','Test','Outsider','SUPER_ADMIN')]);
+ const migration=await readFile('db/018_finance.sql','utf8');await pg.exec(migration);await pg.exec(migration);
+ const [levent,eyup,enis,sahin,owner,outsider]=await Promise.all(ids.map(async id=>(await identityFor(db,id))!));
+ assert.equal((await f.financeConfig(owner)).firstApprovers.length,3);
+ assert.equal((await f.financeConfig(owner)).finalApprover?.id,sahin.id);
+ assert.equal((await f.financeConfig(enis)).firstApprovers.length,2);
+ assert.equal(can({...owner,financeBlocked:true},FINANCE_VIEW),false);
+ assert.equal(can({...outsider,financeBlocked:true},FINANCE_VIEW),false);
+ assert.ok(excludedFinanceTitle('Araç Teslimat Görevlisi',null));assert.ok(excludedFinanceTitle('Satış Danışmanı',null));assert.ok(!excludedFinanceTitle('Satış Müdürü',null));
+ const party=await f.addParty(owner,{name:'Örnek Şirket'});assert.equal((await f.addParty(eyup,{name:'ORNEK SIRKET'})).id,party.id);assert.equal((await f.searchParties(owner,'ör')).length,1);
+ const id=randomUUID(),form={...emptyForm,paymentDate:'2027-01-15',category:'Hizmet Alımı',subject:'Test',requestAmount:'1234.50',method:'Banka Havalesi / EFT',paymentType:'Fatura Ödemesi',budget:'Evet',contract:'Hayır',received:'Evet',recurring:'Hayır'};
+ await f.saveFinanceDraft(owner,{id,partyId:party.id,firstId:levent.id,form});
+ assert.equal((await f.financeList(owner,'mine')).total,1);
+ await assert.rejects(()=>f.financeDetail(levent,id),{status:404});await assert.rejects(()=>f.financeDetail(outsider,id),{status:404});await assert.rejects(()=>f.financeList({...owner,financeBlocked:true},'mine'),{status:403});
+ const file=await f.addFinanceFile(owner,id,{name:'test.pdf',mime:'application/pdf',data:Buffer.from('%PDF-1.4 test').toString('base64')});await assert.rejects(()=>f.financeFile(outsider,id,file.id),{status:404});
+ await f.submitFinance(owner,id);await f.submitFinance(owner,id);assert.equal((await f.financeDetail(levent,id)).canDecide,true);assert.equal((await f.financeList(levent,'approvals')).total,1);await assert.rejects(()=>f.financeDetail(sahin,id),{status:404});await assert.rejects(()=>f.financeDetail(eyup,id),{status:404});await assert.rejects(()=>f.decideFinance(sahin,id,{decision:'APPROVED',reason:''}),{status:404});
+ assert.equal((await db.query('SELECT recipient_id FROM workflow_notifications WHERE entity_id=$1',[id])).rows.length,1);
+ await f.decideFinance(levent,id,{decision:'APPROVED',reason:''});assert.equal((await f.financeDetail(sahin,id)).canDecide,true);assert.equal((await f.financeList(sahin,'approvals')).total,1);assert.equal((await f.financeFile(sahin,id,file.id)).name,'test.pdf');
+ await f.decideFinance(sahin,id,{decision:'APPROVED',reason:''});assert.equal((await f.financeDetail(owner,id)).status,'APPROVED');assert.equal((await f.financeList(levent,'approvals')).total,1);assert.equal((await f.financeList(outsider,'approvals')).total,0);
+ await assert.rejects(()=>f.saveFinanceDraft(owner,{id,partyId:party.id,firstId:levent.id,form}),{status:409});
+ const second=randomUUID();await f.saveFinanceDraft(owner,{id:second,partyId:party.id,firstId:eyup.id,form});await f.submitFinance(owner,second);await f.decideFinance(eyup,second,{decision:'REJECTED',reason:'Test'});assert.equal((await f.financeDetail(owner,second)).status,'REJECTED');await assert.rejects(()=>f.financeDetail(sahin,second),{status:404});
+ await assert.rejects(()=>f.saveFinanceDraft(eyup,{id:randomUUID(),partyId:party.id,firstId:eyup.id,form}),{status:400});
+ }finally{await pg.close();}
+});

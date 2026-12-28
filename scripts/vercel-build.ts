@@ -1,3 +1,4 @@
+import {migrateFinanceProduction} from '../lib/finance-migration';
 import {spawnSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -41,7 +42,9 @@ export async function buildPortal(settings:Settings,compile:()=>boolean=nextBuil
  if(validate&&compile===nextBuild)await checkTransport(settings);
  const ownerId=validate?await validateWindyHubOwner(username,email):undefined;
  if(validate)console.log('Portal doğrulaması başarılı.');
+ if(compile===nextBuild){const tests=spawnSync(process.execPath,['--import','tsx','--test','tests/finance.test.ts'],{stdio:'inherit',env:{...process.env,NODE_ENV:'test'}});if(tests.status!==0)throw Error('finance tests failed');}
  if(!compile())throw Error('build failed');
+ if(compile===nextBuild&&settings.VERCEL_ENV==='production')await migrateFinanceProduction();
  if(grant&&ownerId){
   await grantInitialWindyHub(username,email,ownerId);
   console.log('WindyHub izin kontrolü başarılı.');
@@ -54,3 +57,4 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   process.exit(1);
  });
 }
+
