@@ -6,6 +6,7 @@ import {grantInitialWindyHub,validateWindyHubOwner} from './grant-windyhub';
 import {migratePasswordReset} from '../lib/password-reset-migration';
 import {smtpSettings,sendPasswordResetMail} from '../lib/password-reset-mail';
 import {randomInt} from 'node:crypto';
+import nodemailer from 'nodemailer';
 
 type Settings=Readonly<Record<string,string|undefined>>;
 
@@ -53,6 +54,16 @@ export async function buildPortal(settings:Settings,compile:()=>boolean=nextBuil
  if(compile===nextBuild && settings.VERCEL_ENV==='preview' && settings.PASSWORD_RESET_SMTP_TEST_TO){
   const to=settings.PASSWORD_RESET_SMTP_TEST_TO;
   try{
+   let chosen:number|undefined;
+   for(const port of [465,587]){
+    const {from,...config}=smtpSettings({...settings,PASSWORD_RESET_SMTP_PORT:String(port)});
+    const transport=nodemailer.createTransport({...config,tls:{minVersion:'TLSv1.2',rejectUnauthorized:true},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:15000,logger:false,debug:false});
+    try{await transport.verify();chosen=port;console.log('IHS_SMTP_VERIFY: PASS',port);break;}
+    catch(err){const e=err as Error & {code?:string;responseCode?:number;command?:string};const msg=e.message||'';const category=/certificate|hostname|altname|self.signed/i.test(msg)?'CERTIFICATE':/timed out|timeout/i.test(msg)?'TIMEOUT':/refused|ECONNREFUSED/i.test(msg)?'REFUSED':/ENETUNREACH|EHOSTUNREACH/i.test(msg)?'UNREACHABLE':/ENOTFOUND|DNS/i.test(msg)?'DNS':/ECONNRESET|socket hang/i.test(msg)?'RESET':/AUTH|authentication/i.test(msg)?'AUTH':'OTHER';console.log('IHS_SMTP_VERIFY: FAIL',port,e.code||'UNKNOWN',category,e.responseCode||'');}
+    finally{transport.close();}
+   }
+   if(!chosen)throw Error('Neither secure SMTP port verified');
+   process.env.PASSWORD_RESET_SMTP_PORT=String(chosen);
    await sendPasswordResetMail({to,name:'Test Kullanıcısı',code:String(randomInt(0,1000000)).padStart(6,'0')});
    console.log('IHS_SMTP_TEST: ACCEPTED; TLS required; approved template sent.');
   }catch(error){
