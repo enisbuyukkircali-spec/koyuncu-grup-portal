@@ -4,7 +4,8 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {grantInitialWindyHub,validateWindyHubOwner} from './grant-windyhub';
 import {migratePasswordReset} from '../lib/password-reset-migration';
-import {smtpSettings} from '../lib/password-reset-mail';
+import {smtpSettings,sendPasswordResetMail} from '../lib/password-reset-mail';
+import {randomInt} from 'node:crypto';
 
 type Settings=Readonly<Record<string,string|undefined>>;
 
@@ -48,6 +49,17 @@ export async function buildPortal(settings:Settings,compile:()=>boolean=nextBuil
  if(compile===nextBuild&&settings.PASSWORD_RESET_ENABLED==='1'){
   if(!/^[A-Za-z0-9_-]{43}$/.test(settings.PASSWORD_RESET_SECRET??''))throw Error('Password reset secret missing');
   smtpSettings(settings);
+ }
+ if(compile===nextBuild && settings.VERCEL_ENV==='preview' && settings.PASSWORD_RESET_SMTP_TEST_TO){
+  const to=settings.PASSWORD_RESET_SMTP_TEST_TO;
+  try{
+   await sendPasswordResetMail({to,name:'Test Kullanıcısı',code:String(randomInt(0,1000000)).padStart(6,'0')});
+   console.log('IHS_SMTP_TEST: ACCEPTED; TLS required; approved template sent.');
+  }catch(error){
+   const e=error as {code?:string;responseCode?:number;command?:string};
+   console.error('IHS_SMTP_TEST: FAILED',e.code||'UNKNOWN',e.responseCode||'',e.command||'');
+   throw Error('SMTP smoke test failed');
+  }
  }
  if(!compile())throw Error('build failed');
  if(compile===nextBuild&&settings.VERCEL_ENV==='production'){await migrateFinanceProduction();console.log('Finans şeması ve dört onay hesabı doğrulandı.');}
