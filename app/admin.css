@@ -147,3 +147,8 @@
 .other-content-rights summary{cursor:pointer;padding:12px 0 6px;font-size:12px;font-weight:600;color:var(--a-blue)}
 .other-content-rights>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding-top:10px}
 @media(max-width:720px){.other-content-rights>div{grid-template-columns:1fr}}
+
+/* Use the approved Koyuncu Grup wordmark on the sign-in screen. */
+.auth-brand>img.auth-approved-logo{background:transparent;padding:0;object-fit:contain;object-position:left center}
+.reset-mobile-logo{display:none;object-fit:contain;object-position:left center;margin:0 0 22px}
+@media(max-width:720px){.reset-mobile-logo{display:block}}
