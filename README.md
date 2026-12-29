@@ -1,6 +1,6 @@
 # Koyuncu Grup Portal — Phase 2A-1
 
-Next.js / TypeScript, PostgreSQL, database sessions and permission-based administration. Existing dashboard layout is preserved. No public registration or password email delivery.
+Next.js / TypeScript, PostgreSQL, database sessions and permission-based administration. Existing dashboard layout is preserved. No public registration. Password recovery is opt-in and stays disabled until a verified mail sender is configured.
 
 ## Setup
 
@@ -30,10 +30,27 @@ Passwords use salted scrypt (N=131072,r=8,p=1). Session cookies are HttpOnly/Sam
 
 In **Kullanıcılar**, a SUPER_ADMIN can confirm **Kullanıcıyı Sil** on an eligible account. Reassign any active reports and resolve outstanding approvals first. Deletion ends all portal sessions, revokes individual WindyHub access and hides the account from the regular list. Identifiers and associated history stay reserved. The combination of `INACTIVE` and a non-null `archived_at` marks a deleted account. **Silinen Kullanıcılar → Geri Yükle** restores it as inactive or preserves the original departure record for a former employee. Reactivation and any new WindyHub grant are separate actions.
 
-Temporary passwords appear once after create/reset and must be conveyed through your approved internal channel. Forgot password directs the employee to their administrator. Dashboard data remains the existing prototype; this phase does not implement later portal modules.
+Temporary passwords appear once after create/admin reset and must be conveyed through your approved internal channel. The self-service password recovery flow remains disabled unless explicitly enabled after SMTP delivery testing. Dashboard data remains the existing prototype; this phase does not implement later portal modules.
 
 ## Verification
 
 `npm test` runs 24 sequential scenarios against an isolated PGlite PostgreSQL engine, including password/session lifecycle, duplicate identifiers, authorization and escalation denial, organizational cycles, overrides, deactivation, CSRF and rate limits. No external database or real personnel data is used by tests. `npm run build` checks TypeScript and production compilation. These checks do not substitute for deployment database migration and a live administrator login acceptance test.
 
 Vercel uses `vercel-build`: when DATABASE_URL is present, migration runs before Next.js compilation. Optional BOOTSTRAP_ADMIN_* variables create the first administrator only if users is empty. Remove all three bootstrap variables after successful setup. Migration failure blocks deployment.
+
+
+## Self-service password recovery
+
+The approved flow requires matching active username and saved e-mail address; unknown or inactive accounts receive the same request response. A random six-digit code expires in ten minutes, permits at most five attempts, and can be exchanged for a single-use reset grant. The new password follows the existing password policy. Completion revokes all existing portal sessions and outstanding reset challenges for that user.
+
+Configure these values in the **production environment**, not in source control. Do not enable the feature before testing delivery with an authorized test account:
+
+- `PASSWORD_RESET_FROM`: verified sender address, intended `noreply@koyuncuport.com`.
+- `PASSWORD_RESET_SMTP_HOST`, `PASSWORD_RESET_SMTP_PORT` (465 for implicit TLS or 587 for required STARTTLS).
+- `PASSWORD_RESET_SMTP_USER`, `PASSWORD_RESET_SMTP_PASSWORD`: authorized SMTP credentials, stored privately.
+- `PASSWORD_RESET_SECRET`: independent cryptographically random 32-byte base64url secret.
+- `PASSWORD_RESET_ENABLED=1`: set only when the sender and delivery are verified. The production build applies the additive reset schema; no existing accounts or passwords are migrated.
+
+The reset tests use an isolated PGlite database and a non-sending MIME stream transport:
+`NODE_ENV=test node --import tsx --test tests/password-reset.test.ts`.
+An actual SMTP authentication/delivery acceptance test and end-to-end browser test on a dedicated test account are still required before enabling.

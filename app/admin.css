@@ -148,7 +148,14 @@
 .other-content-rights>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding-top:10px}
 @media(max-width:720px){.other-content-rights>div{grid-template-columns:1fr}}
 
-/* Use the approved Koyuncu Grup wordmark on the sign-in screen. */
+/* Auth brand and password recovery share the existing login layout. */
 .auth-brand>img.auth-approved-logo{background:transparent;padding:0;object-fit:contain;object-position:left center}
 .reset-mobile-logo{display:none;object-fit:contain;object-position:left center;margin:0 0 22px}
-@media(max-width:720px){.reset-mobile-logo{display:block}}
+.password-reset-box .password-reset-code{text-align:center;font-size:26px!important;font-weight:600;letter-spacing:1px;height:52px!important;color:#00182c}
+.password-reset-box .password-reset-field{position:relative;display:block}
+.password-reset-box .password-reset-field input{padding-right:64px}
+.password-reset-box .password-reset-field button{position:absolute;right:10px;top:0;height:45px;font-size:12px}
+.password-reset-box .reset-back{display:inline-block;margin-top:18px;font-size:13px}
+.password-reset-box .a-link:disabled{opacity:.55;cursor:default}
+.password-reset-box .auth-options{color:var(--a-muted);font-size:13px}
+@media(max-width:720px){.reset-mobile-logo{display:block}.password-reset-box input:not([type=checkbox]){font-size:16px}}

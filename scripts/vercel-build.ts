@@ -3,6 +3,8 @@ import {spawnSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {grantInitialWindyHub,validateWindyHubOwner} from './grant-windyhub';
+import {migratePasswordReset} from '../lib/password-reset-migration';
+import {smtpSettings} from '../lib/password-reset-mail';
 
 type Settings=Readonly<Record<string,string|undefined>>;
 
@@ -42,9 +44,14 @@ export async function buildPortal(settings:Settings,compile:()=>boolean=nextBuil
  if(validate&&compile===nextBuild)await checkTransport(settings);
  const ownerId=validate?await validateWindyHubOwner(username,email):undefined;
  if(validate)console.log('Portal doğrulaması başarılı.');
- if(compile===nextBuild){const tests=spawnSync(process.execPath,['--import','tsx','--test','tests/finance.test.ts','tests/permission-editor.test.ts'],{stdio:'inherit',env:{...process.env,NODE_ENV:'test'}});if(tests.status!==0)throw Error('finance tests failed');}
+ if(compile===nextBuild){const tests=spawnSync(process.execPath,['--import','tsx','--test','tests/finance.test.ts','tests/permission-editor.test.ts','tests/password-reset.test.ts'],{stdio:'inherit',env:{...process.env,NODE_ENV:'test'}});if(tests.status!==0)throw Error('portal tests failed');}
+ if(compile===nextBuild&&settings.PASSWORD_RESET_ENABLED==='1'){
+  if(!/^[A-Za-z0-9_-]{43}$/.test(settings.PASSWORD_RESET_SECRET??''))throw Error('Password reset secret missing');
+  smtpSettings(settings);
+ }
  if(!compile())throw Error('build failed');
  if(compile===nextBuild&&settings.VERCEL_ENV==='production'){await migrateFinanceProduction();console.log('Finans şeması ve dört onay hesabı doğrulandı.');}
+ if(compile===nextBuild&&settings.VERCEL_ENV==='production'&&settings.PASSWORD_RESET_ENABLED==='1'){await migratePasswordReset();console.log('Şifre yenileme şeması hazır.');}
  if(grant&&ownerId){
   await grantInitialWindyHub(username,email,ownerId);
   console.log('WindyHub izin kontrolü başarılı.');
