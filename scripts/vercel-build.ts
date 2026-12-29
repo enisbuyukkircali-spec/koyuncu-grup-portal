@@ -7,6 +7,7 @@ import {migratePasswordReset} from '../lib/password-reset-migration';
 import {smtpSettings,sendPasswordResetMail} from '../lib/password-reset-mail';
 import {randomInt} from 'node:crypto';
 import nodemailer from 'nodemailer';
+import {resolve4,reverse} from 'node:dns/promises';
 
 type Settings=Readonly<Record<string,string|undefined>>;
 
@@ -54,6 +55,7 @@ export async function buildPortal(settings:Settings,compile:()=>boolean=nextBuil
  if(compile===nextBuild && settings.VERCEL_ENV==='preview' && settings.PASSWORD_RESET_SMTP_TEST_TO){
   const to=settings.PASSWORD_RESET_SMTP_TEST_TO;
   try{
+   const original=await resolve4('mail.koyuncuport.com');const candidate=await resolve4(settings.PASSWORD_RESET_SMTP_HOST!);const matching=original.filter(ip=>candidate.includes(ip));if(!matching.length)throw Error('SMTP DNS mapping not verified');const ptr=await reverse(matching[0]);if(!ptr.some(v=>v.toLowerCase()===settings.PASSWORD_RESET_SMTP_HOST!.toLowerCase()))throw Error('SMTP PTR not verified');console.log('IHS_SMTP_DNS: verified matching provider host and PTR');
    let chosen:number|undefined;
    for(const port of [465,587]){
     const {from,...config}=smtpSettings({...settings,PASSWORD_RESET_SMTP_PORT:String(port)});
